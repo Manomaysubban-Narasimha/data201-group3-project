@@ -1,4 +1,4 @@
-"""Dashboard visualizations for advanced analytical queries Q18 and Q19"""
+"""MySQL-backed dashboard visualizations for analytical queries Q18 and Q19."""
 
 import altair as alt
 import pandas as pd
@@ -7,6 +7,7 @@ import streamlit as st
 from db import query
 
 
+# Keep these SQL statements identical to Q18 and Q19 in 06_analytical_queries.sql.
 SPENDING_SQL = """
 WITH age_year_spend AS (
     SELECT COALESCE(c.age_group, 'Unknown') AS age_group,
@@ -151,7 +152,7 @@ def render():
         )
         spending['year_label'] = _year_label(spending['order_year'])
 
-        # Switch between the annual spending level and its year over year change
+        # Switch between the annual spending level and its year-over-year change.
         q18_metric = st.radio(
             'Q18 metric',
             ['Annual spending (USD)', 'Year-over-year change (%)'],
@@ -159,7 +160,7 @@ def render():
             key='q18_metric',
         )
 
-        # Both charts use the identical SQL result and show the same tooltips
+        # Both charts use the identical SQL result and show the same tooltips.
         tooltip = [
             alt.Tooltip('age_group:N', title='Age group'),
             alt.Tooltip('year_label:O', title='Year'),
@@ -174,7 +175,7 @@ def render():
         ]
 
         if q18_metric == 'Annual spending (USD)':
-            # Line chart is most useful for spending trends over 4 years
+            # A line chart is most useful for spending trends over four years.
             spending_chart = (
                 alt.Chart(spending)
                 .mark_line(point=True, strokeWidth=2.5)
@@ -195,9 +196,9 @@ def render():
                 .properties(height=400)
             )
         else:
-            # 2018 is excluded because it has no earlier year to compare against
-            # Within each age group put 2019, 2020, and 2021 next to each other
-            # The zero baseline allows increases and decreases to be read correctly
+            # 2018 is excluded because it has no earlier year to compare against.
+            # Within each age group, put 2019, 2020, and 2021 next to one another.
+            # The zero baseline allows increases and decreases to be read correctly.
             chart_data = spending.dropna(subset=['yoy_spending_change_pct'])
             spending_chart = (
                 alt.Chart(chart_data)
@@ -257,9 +258,9 @@ def render():
         )
         retention['year_label'] = _year_label(retention['order_year'])
 
-        # A heatmap makes all 6 age groups easy to compare across 3 years
-        # Each cell shows the exact rate
-        # Color emphasizes differences within the displayed data rather than suggesting a 0–100% difference
+        # A heatmap makes all six age groups easy to compare across three years.
+        # Each cell shows the exact rate; color emphasizes differences within
+        # the displayed data rather than suggesting a 0–100% difference.
         retention['retention_label'] = retention['retention_rate_pct'].map(
             lambda value: f'{value:.1f}%' if pd.notna(value) else 'N/A'
         )

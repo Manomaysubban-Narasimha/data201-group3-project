@@ -1,3 +1,49 @@
+# Five Years of Amazon Purchases in a Normalized MySQL Database
+
+**DATA 201 · Database Technologies for Data Intelligence Applications — Group 3 Technical Report**
+
+| | |
+| --- | --- |
+| **Team** | Kashif Ahmed Mohammed · Waqas Ahmed · Manomay Subban Narasimha · Mourya Arnepalli |
+| **Instructor** | Dr. Guannan Liu, Department of Applied Data Science, San José State University |
+| **Term / due date** | Fall 2026 · December 3, 2026 |
+| **Repository** | <https://github.com/Manomaysubban-Narasimha/data201-group3-project> |
+
+## Contents
+
+- [1. Abstract](#1-abstract)
+- [2. Introduction](#2-introduction)
+- [6. SQL Analysis & Results](#6-sql-analysis--results)
+- [7. Interactive App / Dashboard](#7-interactive-app--dashboard)
+
+---
+
+## 1. Abstract
+
+In this project, we used *Open e-commerce 1.0*, containing approximately 1.85 million Amazon purchase records linked to survey responses from 5,027 U.S. participants (Berke et al., 2024), in order to create and analyze a normalized MySQL database. Our main analysis covers January 2018–October 2022, while complete-year comparisons used 2018–2021. Our goal was to combine purchase histories, demographics, and geography to understand spending trends, product categories, customer differences, and shipping patterns. We loaded the purchase and survey files into staging tables, cleaned inconsistent and missing values, separated multivalued survey responses, and incorporated Census geographic reference data. The eight tables are in third normal form, containing approximately 2.8 million rows altogether, with enforced primary keys, foreign keys, and CHECK constraints. We developed 28 analytical queries, consisting of eight basic and 20 advanced queries, using joins across up to five tables, subqueries, common table expressions, window functions, and views. Additionally, the indexing experiment compares execution plans and timings for a monthly aggregation. We also have a Streamlit dashboard presenting eight interactive visualizations backed by MySQL queries. Recorded annual spending increased from $5.5 million in 2018 to $11.1 million in 2021, while January–October spending increased most sharply in 2020, by 48.7% from 2019. The highest-spending 10% of purchasing participants contributed 36.2% of spending. Annualized spending per purchasing participant was approximately 2.6 times as high in the highest household-income bracket as in the lowest. However, these findings describe the participants, should not be generalized to all Amazon shoppers, and do not establish cause and effect.
+
+---
+
+## 2. Introduction
+
+**Motivation and background.** Consumer spending data has traditionally been collected through government surveys, while companies have increasingly been collecting similar data through their digital platforms (Berke et al., 2024). Having purchase histories linked to information about the buyers, such as their age, household income, and life events, allows us to obtain a better understanding about the spending patterns, as we also have information about the buyers alongside their purchases. However, public access to this type of linked data has historically been limited. In order to help address this gap, *Open e-commerce 1.0* was published, where 5,027 U.S. Amazon customers shared their purchase histories alongside survey responses about demographics, lifestyle, and health, with their informed consent (Berke et al., 2023, 2024).
+
+**Problem definition and research gap.** Berke et al. (2024) address the limited public availability of detailed purchase histories that are linked to demographic information. Our project makes use of their dataset in order to examine spending patterns through a normalized relational database. The information present in the purchase and survey files include repeated product attributes, survey responses containing multiple selections, and states represented in different ways. In order to handle these aspects, as part of our project, we clean and integrate these files, incorporate Census geographic reference data, and organize the results into a MySQL schema. This provides a consistent structure for the data, which in turn allows us to perform the analysis of customers, products, time, and geography using SQL.
+
+**Project goals.**
+
+1. Design an entity–relationship (ER) model and create a relational schema normalized to third normal form (3NF), with keys and constraints being enforced by the database.
+2. Build a MySQL loading pipeline that can be reproduced, where the data is first loaded into staging tables, then cleaned, and finally loaded into normalized tables. Also, include validation checks as part of this pipeline.
+3. Answer four groups of domain questions with 28 queries, with each member contributing two basic queries and five advanced queries:
+   - **Time** — How did spending change from January 2018 to October 2022, including seasonality and the changes that took place during 2020? (Q01–Q04, Q08, Q18, Q20–Q22)
+   - **Products** — Which categories contribute the most to spending, and which categories show repeat purchasing and purchases of multiple units? (Q05–Q07, Q15, Q17, Q23–Q25)
+   - **Customers** — How do demographics and life events relate to spending, concentration of spending, and customer retention? (Q09–Q12, Q16, Q18, Q19, Q27)
+   - **Geography** — Where do purchases ship, and how often are these purchases shipped outside the state of residence reported by the customer in the survey? (Q13, Q14, Q24, Q26, Q28)
+4. Demonstrate query performance tuning using an index and `EXPLAIN ANALYZE` in order to compare the query's execution plans and timings.
+5. Present the results through an interactive Streamlit dashboard which is backed by MySQL queries.
+
+---
+
 ## 6. SQL Analysis & Results
 
 ### 6.4 Manomay Subban Narasimha — customer spending and retention (Q09–Q12, Q17–Q19)

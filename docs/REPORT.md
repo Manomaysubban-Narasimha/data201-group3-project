@@ -55,11 +55,39 @@ This report documents a relational database and analysis built from *Open e-comm
 
 ---
 
-<!-- ▼ SLOT 02 · OWNER: Manomay · paste 02_dataset.md (from your *_PART.md) below this line ▼ -->
+## 3. Dataset & Data Processing
 
-*[Slot 02 — Manomay: paste `02_dataset.md` here]*
+### 3.1 Source
 
-<!-- ▲ END SLOT 02 ▲ -->
+*Open e-commerce 1.0: Five years of crowdsourced U.S. Amazon purchase histories with user demographics*, version 1.0, published on Harvard Dataverse under a CC0 1.0 public-domain dedication (Berke et al., 2023) and described in *Scientific Data* (Berke et al., 2024). To place each state in its U.S. Census division and region we added two U.S. Census Bureau reference files (U.S. Census Bureau, n.d., 2023).
+
+| File | Rows | Columns | Content |
+| --- | ---: | ---: | --- |
+| `amazon-purchases.csv` | 1,850,717 | 8 | One row per purchased item: order date, unit price, quantity, shipping state, title, ASIN/ISBN, category, survey response ID |
+| `survey.csv` | 5,027 | 23 | One row per participant: demographics, Amazon use, health and habits, data-sharing opinions, 2021 life changes |
+| `state.txt` | 57 | 4 | State/territory FIPS code, USPS code, name |
+| `NST-EST2023-ALLDATA.csv` | 66 | 60 (5 used) | Census summary rows for the nation, regions, divisions, and states |
+
+The data mixes the attribute types the project requires: **time** (`order_date`), **numeric** (`unit_price`, `quantity`), and **categorical** (product category, shipping state, and 21 survey answers such as age group, income bracket, and order frequency).
+
+### 3.2 Data quality issues and how we handled them
+
+| Issue found in the raw files | Extent | Handling (script) |
+| --- | --- | --- |
+| Missing values stored as empty strings | ship state, title, ASIN, category | Converted to `NULL` (`03_datacleaning_staging.sql`, 3a) |
+| Purchase rows without a product code | 973 rows | Removed — they cannot reference a product (`05`, 5e) |
+| Purchase rows dated after March 2023, when collection had ended | 18 rows | Removed (`05`, 5e) |
+| Quantity stored as decimals (`1.0`, `2.0`) | all rows | Loaded as `SMALLINT UNSIGNED` with `CHECK (quantity >= 1)` |
+| Stray spaces in survey answers, including around list commas (`'Lost a job ,Divorce'`) | many cells | `TRIM` and `REPLACE` (3b) |
+| Multi-select answers packed in one cell (race, 2021 life changes) | 5,329 and 2,055 answers | Split into one row per answer with `FIND_IN_SET`; a check confirms that no answer was lost (3c) |
+| Survey stores state names; purchases store USPS codes | 5,027 respondents | Names mapped to codes through the Census `state` table; 2 respondents living outside the U.S. get `NULL` (5b) |
+| Products renamed over time (one ASIN, several titles) | 3.1% of products | Keep each product's latest non-empty title and category (5d) |
+| Products whose listing no longer existed at export | 62,641 without a title, 62,523 (6.7%) without a category | Kept with `NULL`; shown as `UNKNOWN` where relevant |
+| Purchases with no shipping address (gift cards, digital items) | 87,127 lines (4.7%) | `ship_state_code` left `NULL` |
+| Puerto Rico has no Census division or region | 1 state row | `division_id` left `NULL` |
+| No order ID or line ID in the source | — | Surrogate key `line_id` = the row's position in the file |
+
+**Study window.** Most queries use January 2018 – October 2022, the months for which every participant's history is complete. Queries that compare full calendar years (Q18–Q21) use 2018–2021.
 
 ---
 
@@ -79,11 +107,44 @@ This report documents a relational database and analysis built from *Open e-comm
 
 ---
 
-<!-- ▼ SLOT 05 · OWNER: Manomay · paste 05_sql_overview.md (from your *_PART.md) below this line ▼ -->
+## 6. SQL Analysis & Results
 
-*[Slot 05 — Manomay: paste `05_sql_overview.md` here]*
+### 6.1 Query portfolio and coverage
 
-<!-- ▲ END SLOT 05 ▲ -->
+The team wrote **28 queries — 8 basic and 20 advanced, seven per member** — all saved in `SqlScripts/06_analytical_queries.sql`. Every member's advanced queries span at least four of the advanced categories (subqueries, CTEs, window functions, views); the index work in Section 6.5 covers indexing and performance. Multi-table joins of three or more tables appear in Q13 (4 tables), Q17 (3 tables, through a view), and Q24, Q26, and Q28 (5 tables). The runtimes below are from one run on a laptop with MySQL 8.0.46 and the index from Section 6.5 in place.
+
+| # | Member | Type | Techniques | Runtime (s) |
+| --- | --- | --- | --- | ---: |
+| Q01 | Mourya | Basic | GROUP BY, aggregates, COUNT(DISTINCT) | 5.9 |
+| Q02 | Mourya | Basic | GROUP BY, ORDER BY | 2.7 |
+| Q03 | Mourya | Advanced | CTE, self-join, correlated subquery (running total) | 2.2 |
+| Q04 | Mourya | Advanced | CTEs, correlated subqueries | 2.5 |
+| Q20 | Mourya | Advanced | CTEs, `LAG()` window function, CASE | 3.3 |
+| Q21 | Mourya | Advanced | **VIEW**, CTEs, scalar subquery, `DENSE_RANK()` | 4.2 |
+| Q22 | Mourya | Advanced | CTE, JOIN, conditional `COUNT(DISTINCT CASE …)` | 22.0 |
+| Q05 | Waqas | Basic | JOIN, GROUP BY, COALESCE, LIMIT | 13.9 |
+| Q06 | Waqas | Basic | CASE bands, GROUP BY | 3.0 |
+| Q07 | Waqas | Advanced | CTEs, correlated COUNT subquery (rank without window functions) | 22.7 |
+| Q08 | Waqas | Advanced | CTEs, conditional sums, scalar subqueries | 8.0 |
+| Q23 | Waqas | Advanced | **VIEW**, CTE, scalar subquery, HAVING | 21.5 |
+| Q24 | Waqas | Advanced | 5-table JOIN, CTEs, `DENSE_RANK()`, window `SUM()` | 23.7 |
+| Q25 | Waqas | Advanced | CTEs, conditional aggregation, `DENSE_RANK()` | 27.7 |
+| Q09 | Manomay | Basic | JOIN, GROUP BY, ORDER BY CASE | 17.2 |
+| Q10 | Manomay | Basic | JOIN, GROUP BY, multi-column COUNT(DISTINCT) | 22.3 |
+| Q11 | Manomay | Advanced | CTEs, `RANK()` window function, CASE | 10.9 |
+| Q12 | Manomay | Advanced | CTEs, correlated scalar subquery | 14.9 |
+| Q17 | Manomay | Advanced | **VIEW**, 3-table JOIN, CTE, `DENSE_RANK()`, window `SUM()` | 28.3 |
+| Q18 | Manomay | Advanced | CTEs, JOIN, `LAG()` window function | 10.0 |
+| Q19 | Manomay | Advanced | CTE, correlated `EXISTS` subquery | 7.2 |
+| Q13 | Kashif | Basic | 4-table LEFT JOIN, COALESCE, CASE | 7.2 |
+| Q14 | Kashif | Basic | JOIN, LEFT JOIN, CASE | 12.2 |
+| Q15 | Kashif | Advanced | CTE, GROUP BY / HAVING, aggregate-then-join | 7.8 |
+| Q16 | Kashif | Advanced | CTEs, CASE, correlated `EXISTS` | 15.6 |
+| Q26 | Kashif | Advanced | **VIEW**, 5-table JOIN, conditional aggregation | 10.8 |
+| Q27 | Kashif | Advanced | CTEs, correlated `EXISTS`, conditional aggregation | 10.0 |
+| Q28 | Kashif | Advanced | 5-table JOIN, CTEs, `DENSE_RANK()` | 11.9 |
+
+Unless stated otherwise, spend means `unit_price × quantity` in USD.
 
 ---
 
@@ -446,11 +507,417 @@ ORDER BY order_year, order_month;
 
 ---
 
-<!-- ▼ SLOT 08 · OWNER: Manomay · paste 08_manomay_queries.md (from your *_PART.md) below this line ▼ -->
+### 6.4 Manomay Subban Narasimha — customer spending and retention (Q09–Q12, Q17–Q19)
 
-*[Slot 08 — Manomay: paste `08_manomay_queries.md` here]*
+#### Q09 · Spending by income bracket — *Basic*
 
-<!-- ▲ END SLOT 08 ▲ -->
+**Question.** How much does a customer spend per year in each income bracket?
+**How it works.** Joins customers to their purchases, groups by income bracket, annualizes spend (58 months in the window × 12), and sorts the brackets in income order with `ORDER BY CASE`.
+
+```sql
+SELECT c.income_bracket,
+       COUNT(DISTINCT c.response_id)              AS customers,
+       ROUND(SUM(pl.unit_price * pl.quantity), 2) AS spend_usd,
+       -- 58 months in the study window; x 12 turns spend per month into spend per year
+       ROUND(SUM(pl.unit_price * pl.quantity) / COUNT(DISTINCT c.response_id) / 58 * 12, 2) AS spend_per_customer_per_year
+FROM customer c
+JOIN purchase_line pl ON pl.response_id = c.response_id
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+GROUP BY c.income_bracket
+ORDER BY CASE c.income_bracket                  -- income order, not alphabetical order
+           WHEN 'Less than $25,000'   THEN 1
+           WHEN '$25,000 - $49,999'   THEN 2
+           WHEN '$50,000 - $74,999'   THEN 3
+           WHEN '$75,000 - $99,999'   THEN 4
+           WHEN '$100,000 - $149,999' THEN 5
+           WHEN '$150,000 or more'    THEN 6
+           ELSE 7
+         END;
+```
+
+| `income_bracket` | `customers` | `spend_usd` | `spend_per_customer_per_year` |
+| --- | ---: | ---: | ---: |
+| Less than $25,000 | 684 | 3,486,950.54 | 1,054.73 |
+| $25,000 - $49,999 | 1,184 | 7,341,421.97 | 1,282.87 |
+| $50,000 - $74,999 | 1,060 | 8,123,852.68 | 1,585.66 |
+| $75,000 - $99,999 | 755 | 6,776,756.20 | 1,857.07 |
+| $100,000 - $149,999 | 790 | 8,990,208.52 | 2,354.48 |
+| $150,000 or more | 462 | 6,147,229.02 | 2,752.90 |
+| Prefer not to say | 76 | 372,018.96 | 1,012.76 |
+
+**Insight.** Spend per customer rises steadily with income, from $1,055 a year (under $25 K) to $2,753 ($150 K or more) — 2.6 times as much. The middle brackets ($25 K–$75 K) have the most customers and together contribute $15.5 M.
+
+#### Q10 · Do frequent shoppers really shop more often? — *Basic*
+
+**Question.** Do customers who say they order often really shop on more days?
+**How it works.** `COUNT(DISTINCT pl.response_id, pl.order_date)` counts customer-days, so several items bought on one day count once. It is divided by customers and months.
+
+```sql
+SELECT c.order_frequency                       AS self_reported_frequency,
+       COUNT(DISTINCT c.response_id)           AS customers,
+       -- COUNT(DISTINCT customer, day) counts shopping days: several items on one day count once
+       ROUND(COUNT(DISTINCT pl.response_id, pl.order_date) / COUNT(DISTINCT c.response_id) / 58, 2)
+                                               AS actual_shopping_days_per_month,
+       ROUND(SUM(pl.unit_price * pl.quantity) / COUNT(DISTINCT c.response_id) / 58 * 12, 2) AS spend_per_customer_per_year
+FROM customer c
+JOIN purchase_line pl ON pl.response_id = c.response_id
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+GROUP BY c.order_frequency
+ORDER BY CASE c.order_frequency
+           WHEN 'Less than 5 times per month'  THEN 1
+           WHEN '5 - 10 times per month'       THEN 2
+           ELSE 3
+         END;
+```
+
+| `self_reported_frequency` | `customers` | `actual_shopping_days_per_month` | `spend_per_customer_per_year` |
+| --- | ---: | ---: | ---: |
+| Less than 5 times per month | 3,225 | 1.62 | 1,030.24 |
+| 5 - 10 times per month | 1,406 | 3.97 | 2,525.39 |
+| More than 10 times per month | 380 | 6.72 | 4,365.48 |
+
+**Insight.** Self-reports agree with behavior: the three frequency groups shop on 1.6, 4.0, and 6.7 distinct days a month and spend $1,030, $2,525, and $4,365 a year. Even the "more than 10 times per month" group averages under 7 shopping days, which suggests people count deliveries rather than shopping days, or overestimate.
+
+#### Q11 · How concentrated is spending? — *Advanced*
+
+**Question.** How concentrated is spending, and what share comes from the top 10% of customers?
+**How it works.** Totals spend per customer, ranks customers with `RANK() OVER (ORDER BY spend DESC)`, and buckets the ranks into deciles with CASE and a scalar subquery for the customer count.
+
+```sql
+WITH customer_spend AS (
+    SELECT response_id,
+           SUM(unit_price * quantity) AS spend
+    FROM purchase_line
+    WHERE order_date BETWEEN '2018-01-01' AND '2022-10-31'
+    GROUP BY response_id
+),
+ranked AS (
+    SELECT spend,
+           RANK() OVER (
+               ORDER BY spend DESC
+           ) AS spend_rank
+    FROM customer_spend
+),
+grouped AS (
+    SELECT spend,
+           CASE
+               WHEN spend_rank <= 0.1 * (SELECT COUNT(*) FROM customer_spend)
+                   THEN '1. top 10%'
+               WHEN spend_rank <= 0.2 * (SELECT COUNT(*) FROM customer_spend)
+                   THEN '2. next 10%'
+               WHEN spend_rank <= 0.5 * (SELECT COUNT(*) FROM customer_spend)
+                   THEN '3. next 30%'
+               ELSE '4. bottom 50%'
+           END AS customer_group
+    FROM ranked
+)
+SELECT customer_group,
+       COUNT(*) AS customers,
+       ROUND(SUM(spend), 2) AS spend_usd,
+       ROUND(100 * SUM(spend) / (SELECT SUM(spend) FROM customer_spend), 1) AS share_of_spend_pct,
+       ROUND(MIN(spend), 2) AS lowest_customer_usd,
+       ROUND(MAX(spend), 2) AS highest_customer_usd
+FROM grouped
+GROUP BY customer_group
+ORDER BY customer_group;
+```
+
+| `customer_group` | `customers` | `spend_usd` | `share_of_spend_pct` | `lowest_customer_usd` | `highest_customer_usd` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1. top 10% | 501 | 14,939,270.94 | 36.2 | 19,053.33 | 107,490.92 |
+| 2. next 10% | 501 | 7,848,873.46 | 19.0 | 13,008.09 | 19,053.32 |
+| 3. next 30% | 1,503 | 12,679,017.93 | 30.7 | 5,373.42 | 12,970.85 |
+| 4. bottom 50% | 2,506 | 5,771,275.56 | 14.0 | 4.99 | 5,373.26 |
+
+**Insight.** The top 10% of customers (501 people, each spending at least $19,053 over the window) account for 36.2% of all spend; the top 20% account for 55.2%. The bottom half of customers contribute only 14.0%. Keeping the heaviest buyers matters far more than any single customer acquisition.
+
+#### Q12 · Heavy buyers within each age group — *Advanced*
+
+**Question.** In each age group, how many customers spend at least twice their group's average?
+**How it works.** One CTE totals spend per customer, another averages it per age group, and a **correlated scalar subquery** counts each group's customers above twice that average.
+
+```sql
+WITH customer_spend AS (
+  SELECT c.response_id, c.age_group, SUM(pl.unit_price * pl.quantity) AS total_spend
+  FROM customer c
+  JOIN purchase_line pl ON pl.response_id = c.response_id
+  WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  GROUP BY c.response_id, c.age_group
+),
+age_group_avg AS (
+  SELECT age_group,
+         COUNT(*)         AS customers,
+         AVG(total_spend) AS avg_spend,
+         MAX(total_spend) AS top_spend
+  FROM customer_spend
+  GROUP BY age_group
+)
+SELECT a.age_group,
+       a.customers,
+       ROUND(a.avg_spend, 2) AS avg_total_spend_usd,
+       (SELECT COUNT(*) FROM customer_spend s                  -- runs once per age group
+        WHERE s.age_group = a.age_group AND s.total_spend >= 2 * a.avg_spend) AS heavy_buyers,
+       ROUND(a.top_spend, 2) AS top_customer_usd
+FROM age_group_avg a
+ORDER BY a.age_group;
+```
+
+| `age_group` | `customers` | `avg_total_spend_usd` | `heavy_buyers` | `top_customer_usd` |
+| --- | ---: | ---: | ---: | ---: |
+| 18 - 24 years | 764 | 4,893.86 | 114 | 69,498.21 |
+| 25 - 34 years | 1,806 | 7,352.30 | 239 | 70,636.03 |
+| 35 - 44 years | 1,238 | 10,087.78 | 163 | 107,490.92 |
+| 45 - 54 years | 677 | 10,234.78 | 93 | 77,858.12 |
+| 55 - 64 years | 374 | 9,346.42 | 54 | 71,867.55 |
+| 65 and older | 152 | 8,605.91 | 17 | 39,555.03 |
+
+**Insight.** Average total spend peaks for ages 35–44 ($10,088) and 45–54 ($10,235) and is lowest for 18–24 ($4,894). In every group, roughly one customer in seven or eight (11–15%) is a heavy buyer, so spending concentration is not specific to one age group.
+
+#### Q17 · Top categories within each income bracket — *Advanced (view)*
+
+**Question.** Which three product categories generate the most spending within each income bracket?
+**How it works.** The view `vw_income_category_spend` joins three tables (`customer`, `purchase_line`, `product`) and aggregates spend per bracket and category. `DENSE_RANK()` and a window `SUM()`, both partitioned by bracket, give the rank and the share.
+
+```sql
+CREATE OR REPLACE VIEW vw_income_category_spend AS
+SELECT c.income_bracket,
+       p.category,
+       COUNT(DISTINCT c.response_id) AS buyers,
+       SUM(pl.unit_price * pl.quantity) AS spend_usd
+FROM customer c
+JOIN purchase_line pl
+    ON pl.response_id = c.response_id
+JOIN product p
+    ON p.asin = pl.asin
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  AND p.category IS NOT NULL
+  AND p.category NOT LIKE '%GIFT_CARD%'
+GROUP BY c.income_bracket, p.category;
+
+
+WITH category_ranks AS (
+    SELECT income_bracket,
+           category,
+           buyers,
+           spend_usd,
+           DENSE_RANK() OVER (
+               PARTITION BY income_bracket
+               ORDER BY spend_usd DESC
+           ) AS category_rank,
+           SUM(spend_usd) OVER (
+               PARTITION BY income_bracket
+           ) AS bracket_spend_usd
+    FROM vw_income_category_spend
+)
+SELECT income_bracket,
+       category_rank,
+       category,
+       buyers,
+       ROUND(spend_usd, 2) AS category_spend_usd,
+       CASE
+           WHEN bracket_spend_usd = 0 THEN NULL
+           ELSE ROUND(100 * spend_usd / bracket_spend_usd, 1)
+       END AS share_of_bracket_spend_pct
+FROM category_ranks
+WHERE category_rank <= 3
+ORDER BY CASE income_bracket
+             WHEN 'Less than $25,000'   THEN 1
+             WHEN '$25,000 - $49,999'   THEN 2
+             WHEN '$50,000 - $74,999'   THEN 3
+             WHEN '$75,000 - $99,999'   THEN 4
+             WHEN '$100,000 - $149,999' THEN 5
+             WHEN '$150,000 or more'    THEN 6
+             ELSE 7
+         END,
+         category_rank,
+         category;
+```
+
+| `income_bracket` | `category_rank` | `category` | `buyers` | `category_spend_usd` | `share_of_bracket_spend_pct` |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Less than $25,000 | 1 | ABIS_BOOK | 524 | 127,122.88 | 4.0 |
+| Less than $25,000 | 2 | NOTEBOOK_COMPUTER | 97 | 71,245.30 | 2.2 |
+| Less than $25,000 | 3 | PET_FOOD | 245 | 62,497.72 | 2.0 |
+| $25,000 - $49,999 | 1 | ABIS_BOOK | 953 | 228,637.72 | 3.4 |
+| $25,000 - $49,999 | 2 | PET_FOOD | 449 | 164,258.48 | 2.5 |
+| $25,000 - $49,999 | 3 | NOTEBOOK_COMPUTER | 174 | 121,029.15 | 1.8 |
+| $50,000 - $74,999 | 1 | ABIS_BOOK | 889 | 256,593.97 | 3.4 |
+| $50,000 - $74,999 | 2 | PET_FOOD | 382 | 122,539.12 | 1.6 |
+| $50,000 - $74,999 | 3 | NOTEBOOK_COMPUTER | 136 | 112,222.24 | 1.5 |
+| $75,000 - $99,999 | 1 | ABIS_BOOK | 647 | 209,846.76 | 3.4 |
+| $75,000 - $99,999 | 2 | NUTRITIONAL_SUPPLEMENT | 455 | 119,588.92 | 1.9 |
+| $75,000 - $99,999 | 3 | PET_FOOD | 336 | 104,729.93 | 1.7 |
+| $100,000 - $149,999 | 1 | ABIS_BOOK | 706 | 245,432.87 | 3.0 |
+| $100,000 - $149,999 | 2 | PET_FOOD | 364 | 155,152.69 | 1.9 |
+| $100,000 - $149,999 | 3 | SHOES | 490 | 135,221.76 | 1.6 |
+| $150,000 or more | 1 | ABIS_BOOK | 412 | 199,145.53 | 3.5 |
+| $150,000 or more | 2 | PET_FOOD | 212 | 105,896.30 | 1.9 |
+| $150,000 or more | 3 | SHOES | 316 | 89,213.02 | 1.6 |
+| Prefer not to say | 1 | ABIS_BOOK | 55 | 14,662.38 | 4.3 |
+| Prefer not to say | 2 | NOTEBOOK_COMPUTER | 7 | 7,397.64 | 2.2 |
+| Prefer not to say | 3 | PET_FOOD | 24 | 6,518.10 | 1.9 |
+
+**Insight.** Books lead every bracket (3.0–4.3% of bracket spend), and pet food is in every bracket's top three. Notebook computers make the top three only in the brackets under $75 K (and among those who preferred not to say), where a single laptop is a larger share of spending. Shoes appear in the two brackets above $100 K.
+
+#### Q18 · Year-over-year spending per customer by age group — *Advanced*
+
+**Question.** How did average annual spending per purchasing customer change year over year across age groups from 2018 to 2021?
+**How it works.** A CTE computes spend per customer by age group and year. `LAG()` partitioned by age group fetches the previous year's value, and the CASE guards make sure the previous row really is the previous year.
+
+```sql
+WITH age_year_spend AS (
+    SELECT COALESCE(c.age_group, 'Unknown') AS age_group,
+           YEAR(pl.order_date) AS order_year,
+           COUNT(DISTINCT c.response_id) AS purchasing_customers,
+           SUM(pl.unit_price * pl.quantity) AS total_spend,
+           SUM(pl.unit_price * pl.quantity) /
+               COUNT(DISTINCT c.response_id) AS spend_per_customer
+    FROM customer c
+    JOIN purchase_line pl
+        ON pl.response_id = c.response_id
+    WHERE pl.order_date BETWEEN '2018-01-01' AND '2021-12-31'
+    GROUP BY COALESCE(c.age_group, 'Unknown'),
+             YEAR(pl.order_date)
+),
+spending_trends AS (
+    SELECT age_group,
+           order_year,
+           purchasing_customers,
+           total_spend,
+           spend_per_customer,
+           LAG(order_year) OVER (
+               PARTITION BY age_group
+               ORDER BY order_year
+           ) AS previous_year,
+           LAG(spend_per_customer) OVER (
+               PARTITION BY age_group
+               ORDER BY order_year
+           ) AS previous_year_spend_per_customer
+    FROM age_year_spend
+)
+SELECT age_group,
+       order_year,
+       purchasing_customers,
+       ROUND(total_spend, 2) AS total_spend_usd,
+       ROUND(spend_per_customer, 2) AS spend_per_customer_usd,
+       CASE
+           WHEN previous_year = order_year - 1
+               THEN ROUND(previous_year_spend_per_customer, 2)
+           ELSE NULL
+       END AS previous_year_spend_per_customer_usd,
+       CASE
+           WHEN previous_year = order_year - 1
+                AND previous_year_spend_per_customer IS NOT NULL
+                AND previous_year_spend_per_customer <> 0
+           THEN ROUND(
+               100 * (spend_per_customer -
+                      previous_year_spend_per_customer)
+                   / previous_year_spend_per_customer, 1
+           )
+           ELSE NULL
+       END AS yoy_spending_change_pct
+FROM spending_trends
+ORDER BY age_group, order_year;
+```
+
+| `age_group` | `order_year` | `purchasing_customers` | `total_spend_usd` | `spend_per_customer_usd` | `previous_year_spend_per_customer_usd` | `yoy_spending_change_pct` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18 - 24 years | 2018 | 536 | 355,731.49 | 663.68 | NULL | NULL |
+| 18 - 24 years | 2019 | 639 | 509,507.35 | 797.35 | 663.68 | 20.1 |
+| 18 - 24 years | 2020 | 688 | 852,289.31 | 1,238.79 | 797.35 | 55.4 |
+| 18 - 24 years | 2021 | 731 | 1,085,765.13 | 1,485.31 | 1,238.79 | 19.9 |
+| 25 - 34 years | 2018 | 1,547 | 1,678,432.16 | 1,084.96 | NULL | NULL |
+| 25 - 34 years | 2019 | 1,618 | 2,023,768.36 | 1,250.78 | 1,084.96 | 15.3 |
+| 25 - 34 years | 2020 | 1,699 | 2,982,371.60 | 1,755.37 | 1,250.78 | 40.3 |
+| 25 - 34 years | 2021 | 1,742 | 3,693,989.21 | 2,120.54 | 1,755.37 | 20.8 |
+| 35 - 44 years | 2018 | 1,109 | 1,741,942.95 | 1,570.73 | NULL | NULL |
+| 35 - 44 years | 2019 | 1,148 | 1,990,795.17 | 1,734.14 | 1,570.73 | 10.4 |
+| 35 - 44 years | 2020 | 1,184 | 2,847,738.39 | 2,405.18 | 1,734.14 | 38.7 |
+| 35 - 44 years | 2021 | 1,210 | 3,344,131.03 | 2,763.74 | 2,405.18 | 14.9 |
+| 45 - 54 years | 2018 | 598 | 977,731.41 | 1,635.00 | NULL | NULL |
+| 45 - 54 years | 2019 | 617 | 1,090,450.98 | 1,767.34 | 1,635.00 | 8.1 |
+| 45 - 54 years | 2020 | 641 | 1,591,947.10 | 2,483.54 | 1,767.34 | 40.5 |
+| 45 - 54 years | 2021 | 659 | 1,793,264.36 | 2,721.19 | 2,483.54 | 9.6 |
+| 55 - 64 years | 2018 | 346 | 549,882.51 | 1,589.26 | NULL | NULL |
+| 55 - 64 years | 2019 | 349 | 592,833.76 | 1,698.66 | 1,589.26 | 6.9 |
+| 55 - 64 years | 2020 | 360 | 758,857.67 | 2,107.94 | 1,698.66 | 24.1 |
+| 55 - 64 years | 2021 | 366 | 869,898.86 | 2,376.77 | 2,107.94 | 12.8 |
+| 65 and older | 2018 | 140 | 197,288.66 | 1,409.20 | NULL | NULL |
+| 65 and older | 2019 | 146 | 224,515.67 | 1,537.78 | 1,409.20 | 9.1 |
+| 65 and older | 2020 | 147 | 299,911.31 | 2,040.21 | 1,537.78 | 32.7 |
+| 65 and older | 2021 | 150 | 327,949.05 | 2,186.33 | 2,040.21 | 7.2 |
+
+**Insight.** Every age group had its largest increase in 2020, led by 18–24 (+55.4%), 45–54 (+40.5%), and 25–34 (+40.3%). The youngest group grew the most over the period ($664 → $1,485, 2.2 times), although it still spends the least. By 2021, the 35–44 group spent the most per customer ($2,764).
+
+#### Q19 · Next-year retention by age group — *Advanced*
+
+**Question.** What percentage of customers who purchased in a given year returned the following year, by age group?
+**How it works.** A CTE lists distinct (customer, year) pairs. A correlated `EXISTS` subquery flags customers who also appear in the following year, and the flags are averaged per cohort and age group.
+
+```sql
+WITH yearly_buyers AS (
+    SELECT DISTINCT
+           pl.response_id,
+           COALESCE(c.age_group, 'Unknown') AS age_group,
+           YEAR(pl.order_date) AS order_year
+    FROM purchase_line pl
+    JOIN customer c
+        ON c.response_id = pl.response_id
+    WHERE pl.order_date BETWEEN '2018-01-01' AND '2021-12-31'
+),
+
+retention_flags AS (
+    SELECT y.response_id,
+           y.age_group,
+           y.order_year,
+           CASE
+               WHEN EXISTS (
+                   SELECT 1
+                   FROM yearly_buyers next_year
+                   WHERE next_year.response_id = y.response_id
+                     AND next_year.order_year = y.order_year + 1
+               ) THEN 1
+               ELSE 0
+           END AS returned_next_year
+    FROM yearly_buyers y
+    WHERE y.order_year BETWEEN 2018 AND 2020
+)
+
+SELECT order_year,
+       order_year + 1 AS following_year,
+       age_group,
+       COUNT(*) AS purchasing_customers,
+       SUM(returned_next_year) AS returning_customers,
+       ROUND(100.0 * SUM(returned_next_year) / COUNT(*), 1)
+           AS retention_rate_pct
+FROM retention_flags
+GROUP BY order_year, age_group
+ORDER BY order_year, age_group;
+```
+
+| `order_year` | `following_year` | `age_group` | `purchasing_customers` | `returning_customers` | `retention_rate_pct` |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 2018 | 2019 | 18 - 24 years | 536 | 512 | 95.5 |
+| 2018 | 2019 | 25 - 34 years | 1,547 | 1,484 | 95.9 |
+| 2018 | 2019 | 35 - 44 years | 1,109 | 1,085 | 97.8 |
+| 2018 | 2019 | 45 - 54 years | 598 | 579 | 96.8 |
+| 2018 | 2019 | 55 - 64 years | 346 | 332 | 96.0 |
+| 2018 | 2019 | 65 and older | 140 | 137 | 97.9 |
+| 2019 | 2020 | 18 - 24 years | 639 | 612 | 95.8 |
+| 2019 | 2020 | 25 - 34 years | 1,618 | 1,577 | 97.5 |
+| 2019 | 2020 | 35 - 44 years | 1,148 | 1,118 | 97.4 |
+| 2019 | 2020 | 45 - 54 years | 617 | 608 | 98.5 |
+| 2019 | 2020 | 55 - 64 years | 349 | 346 | 99.1 |
+| 2019 | 2020 | 65 and older | 146 | 143 | 97.9 |
+| 2020 | 2021 | 18 - 24 years | 688 | 674 | 98.0 |
+| 2020 | 2021 | 25 - 34 years | 1,699 | 1,662 | 97.8 |
+| 2020 | 2021 | 35 - 44 years | 1,184 | 1,169 | 98.7 |
+| 2020 | 2021 | 45 - 54 years | 641 | 634 | 98.9 |
+| 2020 | 2021 | 55 - 64 years | 360 | 357 | 99.2 |
+| 2020 | 2021 | 65 and older | 147 | 146 | 99.3 |
+
+**Insight.** Retention is very high — 95.5% to 99.3% — and it rose over time; the 2020 → 2021 cohorts are all at 97.8% or higher. The youngest buyers had the lowest retention in 2018 (95.5%). These rates partly reflect how participants were recruited: they joined the study later as active Amazon users (the survey asks about 2021 events), so people who stopped shopping earlier are under-represented — a survivorship bias.
+
 
 ---
 
@@ -509,11 +976,61 @@ The `EXPLAIN ANALYZE` plan with the index:
 
 ---
 
-<!-- ▼ SLOT 11 · OWNER: Manomay · paste 11_dashboard.md (from your *_PART.md) below this line ▼ -->
+## 7. Interactive App / Dashboard
 
-*[Slot 11 — Manomay: paste `11_dashboard.md` here]*
+### 7.1 Architecture
 
-<!-- ▲ END SLOT 11 ▲ -->
+The dashboard is a **Streamlit** web app that queries MySQL live; no query results are precomputed or exported.
+
+```text
+MySQL 8 (amazon_ecommerce)
+   │  PyMySQL, read-only SELECTs; connection settings from dashboard/.env (python-dotenv)
+   ▼
+dashboard/db.py  — query(sql) → pandas DataFrame, cached 15 min with st.cache_data
+   ▼
+dashboard/<Member>/dashboard.py — render(): runs that member's SQL verbatim from 06_analytical_queries.sql,
+   │                                   converts types, builds Altair charts, tables and controls
+   ▼
+dashboard/app.py — page layout + sidebar radio that loads the selected member's module
+```
+
+- **Separation of concerns.** The SQL lives in the `.sql` scripts and is copied verbatim into each section, so the charts show exactly what the reported queries return. Python only shapes data types for charting.
+- **Isolation.** Each member's section is its own module with a `render()` function, so an error in one section cannot break another. Mourya's module also uses its own connection helper and per-chart error handling, so it runs even if shared code changes. It can also run on its own with `streamlit run dashboard/Mourya/dashboard.py`.
+- **Views.** Q21 and Q26 read the views created by `06_analytical_queries.sql`. If a view is missing, the dashboard shows the exact `CREATE VIEW` statement instead of crashing.
+- **Stack.** Streamlit 1.67, Altair 6.3, pandas 2.3, PyMySQL 1.2, python-dotenv 1.2 (pinned in `dashboard/requirements.txt`).
+
+### 7.2 Visualizations
+
+| # | Member | Query | Visualization | Interactivity |
+| ---: | --- | --- | --- | --- |
+| 1 | Manomay | Q18 | Line chart of annual spend per customer by age group; alternate grouped bar chart of year-over-year change | Metric toggle, tooltips |
+| 2 | Manomay | Q19 | Heatmap of next-year retention (age group × base year) | Tooltips |
+| 3 | Mourya | Q20 | Line chart of monthly spending (48 months); alternate bar chart of month-over-month change | Metric toggle, tooltips |
+| 4 | Mourya | Q21 | Month × year heatmap of the repeat-day customer share | Tooltips, top-ranked-months table |
+| 5 | Kashif | Q26 | Bar chart of out-of-state shipping by home region | Lines-vs-spend toggle, tooltips |
+| 6 | Kashif | Q28 | Bar chart of multi-state shipping customers by region | Tooltips |
+| 7 | Waqas | Q24 | Horizontal bar chart of the top categories in a shipping region | Region selector, revenue-vs-share toggle |
+| 8 | Waqas | Q25 | Ranked bar chart of multi-unit purchase rates | Tooltips |
+
+Every section also has expandable "Full query results" tables showing the unmodified SQL output.
+
+### 7.3 Screenshots
+
+![Figure 3. Dashboard — Manomay: Q18 spending per customer by age group and Q19 retention heatmap.](/docs/figures/dashboard_manomay.png)
+
+*Figure 3. Manomay's section: Q18 line chart and Q19 retention heatmap.*
+
+![Figure 4. Dashboard — Mourya: Q20 monthly spending and Q21 repeat-shopping heatmap.](/docs/figures/dashboard_mourya.png)
+
+*Figure 4. Mourya's section: Q20 monthly spending and Q21 repeat-day heatmap.*
+
+![Figure 5. Dashboard — Kashif: Q26 out-of-state shipping and Q28 multi-state customers by region.](/docs/figures/dashboard_kashif.png)
+
+*Figure 5. Kashif's section: Q26 and Q28 regional bar charts.*
+
+![Figure 6. Dashboard — Waqas: Q24 top categories by shipping region and Q25 multi-unit purchase rates.](/docs/figures/dashboard_waqas.png)
+
+*Figure 6. Waqas's section: Q24 regional top categories (Midwest selected) and Q25 multi-unit rates.*
 
 ---
 

@@ -97,8 +97,6 @@ The data mixes the attribute types the project requires: **time** (`order_date`)
 
 Figure 1 is the team's conceptual ER diagram (source: `ER Diagram.drawio.xml`). It has six entities — CUSTOMER, PRODUCT, PURCHASE LINE, STATE, CENSUS DIVISION, CENSUS REGION — and four relationships: a customer *lives in* a state, a purchase line *ships to* a state, a state is *in* a division, and a division is *in* a region. Customers *place* purchase lines, and each line is for one product. Race and 2021 life changes are **multivalued attributes** of CUSTOMER, and the survey answers are grouped as composite attributes (demographics, Amazon use, health & habits, data-use opinions).
 
-> **TODO (remove before submission):** export the ERD with diagrams.net → *File → Export as → PNG* and save it as `docs/figures/er_diagram.png`.
-
 ![Figure 1. Conceptual ER diagram of the Amazon purchase database.](/docs/figures/er_diagram.png)
 
 *Figure 1. Conceptual ER diagram (Chen notation).*

@@ -1488,28 +1488,7 @@ As the course policy allows, our group discussed and agreed on how to use genera
 - **Dashboard troubleshooting.** It helped find why one dashboard section failed and make that section independent of the others (commit `5ef1558`).
 - **Report drafting and formatting.** It helped turn our SQL scripts, query results and notes into a first draft of this report and its figures, and split the draft into one part per member. Each member then reviewed and edited their own sections.
 
-**Verification.** Every number in Sections 5–7 comes from running our own SQL on the loaded database, and the citations were checked against their original sources.
 
-**Exact prompts** from saved Claude Code sessions (main prompts, verbatim; short follow-ups and file-management requests omitted):
-
-1. "ok check the amazon ecommerce folder, that is aproject we are doing baased on the lecture slides's rubric, we are done completing till mid term but now we have to do till final submission, also there is a folder inside saying remaining work my friend did, please validate it "
-2. "Can you confirm if the rest of the work folder that we had, the queries in it are ok and we can push those ?"
-3. "yes so if they are working fine let's use his shared queries for all of us, and get the final submission and other stuff ready"
-4. "figure out and tell me what is wrong with this dashboard\app.py"
-5. "ok fix my part and the other's code should not affect my dashboard"
-6. "ok i pulled the rest of the code and all that's left is to create documentation but for that I want you to go through the lecture slides that i will placing so that you can see the rubric and help accordingly"
-
-**Reconstructed prompts.** The dataset and query questions were asked in temporary chats that were not saved, so the prompts below are written from memory and their wording is approximate:
-
-- "explain what each column in survey.csv means and how it links to amazon-purchases.csv"
-- "the survey has questions where people can pick more than one answer, like race and life changes. how should we store those in a normalized schema?"
-- "some purchases have no category or no shipping state. should we keep them as NULL or drop them?"
-- "what kinds of questions can we answer with the purchase and survey data, and which query types should we use to cover joins, subqueries, CTEs and window functions?"
-- "my monthly spending query gives bigger totals after I join it with another table. why is that happening?"
-- "how do I use LAG to find the gap between a customer's purchases?"
-- "this query is slow on the purchase table. what index would help and how do I check it with EXPLAIN ANALYZE?"
-
-<!-- ▲ END SLOT 14 ▲ -->
 
 ---
 

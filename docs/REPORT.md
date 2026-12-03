@@ -91,11 +91,46 @@ The data mixes the attribute types the project requires: **time** (`order_date`)
 
 ---
 
-<!-- ▼ SLOT 03 · OWNER: Waqas · paste 03_schema_normalization.md (from your *_PART.md) below this line ▼ -->
+## 4. Schema & Normalization
 
-*[Slot 03 — Waqas: paste `03_schema_normalization.md` here]*
+### 4.1 ER diagram
 
-<!-- ▲ END SLOT 03 ▲ -->
+Figure 1 is the team's conceptual ER diagram (source: `ER Diagram.drawio.xml`). It has six entities — CUSTOMER, PRODUCT, PURCHASE LINE, STATE, CENSUS DIVISION, CENSUS REGION — and four relationships: a customer *lives in* a state, a purchase line *ships to* a state, a state is *in* a division, and a division is *in* a region. Customers *place* purchase lines, and each line is for one product. Race and 2021 life changes are **multivalued attributes** of CUSTOMER, and the survey answers are grouped as composite attributes (demographics, Amazon use, health & habits, data-use opinions).
+
+> **TODO (remove before submission):** export the ERD with diagrams.net → *File → Export as → PNG* and save it as `docs/figures/er_diagram.png`.
+
+![Figure 1. Conceptual ER diagram of the Amazon purchase database.](/docs/figures/er_diagram.png)
+
+*Figure 1. Conceptual ER diagram (Chen notation).*
+
+### 4.2 Relational schema (PK/FK)
+
+![Figure 2. Relational schema with primary keys, foreign keys and constraints.](/docs/figures/relational_schema.png)
+
+*Figure 2. Relational schema as implemented in `SqlScripts/04_schema_normalized.sql` (8 tables). PK = primary key, FK = foreign key, UK = unique key; a circle on a relationship end means the foreign key may be `NULL`.*
+
+<u>Underline</u> = primary key, *italic* = foreign key:
+
+- **census_region**(<u>region_id</u>, region_name UNIQUE)
+- **census_division**(<u>division_id</u>, division_name UNIQUE, *region_id* → census_region)
+- **state**(<u>state_code</u>, state_name UNIQUE, *division_id* → census_division, nullable)
+- **customer**(<u>response_id</u>, age_group, hispanic_origin, education, income_bracket, gender, sexual_orientation, *state_code* → state (nullable), account_sharing, household_size, order_frequency, cigarettes, marijuana, alcohol, diabetes, wheelchair, sell_own_data, sell_consumer_data, small_biz_access, census_use, research_use)
+- **customer_race**(<u>*response_id*</u> → customer, <u>race</u>)
+- **customer_life_change**(<u>*response_id*</u> → customer, <u>life_change</u>)
+- **product**(<u>asin</u>, title, category)
+- **purchase_line**(<u>line_id</u>, *response_id* → customer, *asin* → product, order_date, unit_price, quantity, *ship_state_code* → state (nullable))
+
+**Key constraints.** Every table has a named primary key and every relationship a named foreign key. Names are `UNIQUE`; attributes that must always exist are `NOT NULL`. `CHECK` constraints restrict enumerated survey answers to their allowed values (age group, Hispanic origin, education, income, gender, account sharing, household size, order frequency, race, life change) and enforce `unit_price > 0` and `quantity >= 1`. Identifiers use `ascii_bin` collation so that case-sensitive ASINs and response IDs compare exactly; titles use `utf8mb4`.
+
+### 4.3 Normalization to 3NF
+
+| Normal form | Violation in the source | Decomposition |
+| --- | --- | --- |
+| **1NF** — atomic values | `Q-demos-race` and `Q-life-changes` hold several answers in one cell (`'White or Caucasian,Asian'`). | `customer_race` and `customer_life_change`, one row per answer, with composite primary keys `(response_id, race)` and `(response_id, life_change)` that also block duplicate answers. |
+| **2NF** — no partial dependencies | Every purchase row repeats the product's `title` and `category`, which depend only on `asin` and not on the whole purchase. Customer attributes are likewise repeated for each purchase. | `product(asin, title, category)` and `customer(response_id, …)`; `purchase_line` keeps only the facts of the purchase plus foreign keys. |
+| **3NF** — no transitive dependencies | In the flattened Census data, `state → division → region` (every Pacific state repeats "Pacific, West"). The survey's state *name* also depends on the state code. | `census_region`, `census_division`, and `state` tables; customers store only `state_code`. |
+
+In the final schema, every non-key attribute depends on the key, the whole key, and nothing but the key. We added the surrogate key `line_id` because the source has no order identifier, and two identical rows (same customer, product, date, and price) can be legitimate repeat purchases.
 
 ---
 
@@ -499,11 +534,375 @@ ORDER BY order_year, order_month;
 
 ---
 
-<!-- ▼ SLOT 07 · OWNER: Waqas · paste 07_waqas_queries.md (from your *_PART.md) below this line ▼ -->
+### 6.3 Waqas Ahmed — products and categories (Q05–Q08, Q23–Q25)
 
-*[Slot 07 — Waqas: paste `07_waqas_queries.md` here]*
+#### Q05 · Top categories by spend — *Basic*
 
-<!-- ▲ END SLOT 07 ▲ -->
+**Question.** Which 10 product categories earn the most, and how many customers buy them?
+**How it works.** Joins `purchase_line` to `product`, labels missing categories `UNKNOWN` with `COALESCE`, and keeps the top 10 by spend.
+
+```sql
+SELECT COALESCE(p.category, 'UNKNOWN')         AS category,
+       COUNT(*)                                AS purchase_lines,
+       COUNT(DISTINCT pl.response_id)          AS customers,
+       ROUND(SUM(pl.unit_price * pl.quantity), 2) AS spend_usd,
+       ROUND(AVG(pl.unit_price), 2)            AS avg_unit_price
+FROM purchase_line pl
+JOIN product p ON p.asin = pl.asin
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+GROUP BY COALESCE(p.category, 'UNKNOWN')
+ORDER BY spend_usd DESC
+LIMIT 10;
+```
+
+| `category` | `purchase_lines` | `customers` | `spend_usd` | `avg_unit_price` |
+| --- | ---: | ---: | ---: | ---: |
+| UNKNOWN | 85,320 | 4,669 | 2,225,345.38 | 25.07 |
+| ABIS_BOOK | 83,086 | 4,186 | 1,281,442.11 | 15.07 |
+| GIFT_CARD | 25,941 | 2,573 | 836,261.86 | 30.38 |
+| PET_FOOD | 35,881 | 2,012 | 721,592.34 | 17.93 |
+| NUTRITIONAL_SUPPLEMENT | 25,440 | 2,672 | 580,319.64 | 21.39 |
+| NOTEBOOK_COMPUTER | 985 | 730 | 567,530.39 | 568.88 |
+| SHOES | 11,919 | 2,696 | 539,077.89 | 45.01 |
+| HEADPHONES | 10,914 | 3,247 | 527,217.97 | 47.10 |
+| SHIRT | 25,658 | 3,277 | 482,884.23 | 18.38 |
+| PANTS | 14,781 | 2,654 | 377,985.06 | 24.50 |
+
+**Insight.** The largest bucket is `UNKNOWN` ($2.23 M, 5.4% of study-window spend): products whose listings had disappeared by the time of export. Among known categories, books (`ABIS_BOOK`) lead with $1.28 M and are bought by 4,186 of the 5,011 active customers. Notebook computers show how price shapes the ranking: only 985 lines, but $568 K in spend at an average of $569 per unit.
+
+#### Q06 · Spending by price band — *Basic*
+
+**Question.** How are purchase lines and spend split across price bands?
+**How it works.** A CASE expression assigns each line to a price band, and GROUP BY totals each band.
+
+```sql
+SELECT CASE
+         WHEN unit_price < 10  THEN '1. under $10'
+         WHEN unit_price < 25  THEN '2. $10 - $24.99'
+         WHEN unit_price < 50  THEN '3. $25 - $49.99'
+         WHEN unit_price < 100 THEN '4. $50 - $99.99'
+         ELSE                       '5. $100 and up'
+       END                                   AS price_band,
+       COUNT(*)                              AS purchase_lines,
+       SUM(quantity)                         AS units,
+       ROUND(SUM(unit_price * quantity), 2)  AS spend_usd
+FROM purchase_line
+WHERE order_date BETWEEN '2018-01-01' AND '2022-10-31'
+GROUP BY price_band
+ORDER BY price_band;
+```
+
+| `price_band` | `purchase_lines` | `units` | `spend_usd` |
+| --- | ---: | ---: | ---: |
+| 1. under $10 | 606,330 | 699,324 | 4,276,660.13 |
+| 2. $10 - $24.99 | 750,413 | 795,371 | 13,027,807.35 |
+| 3. $25 - $49.99 | 265,139 | 276,804 | 9,401,828.98 |
+| 4. $50 - $99.99 | 72,617 | 75,450 | 5,195,846.61 |
+| 5. $100 and up | 41,616 | 42,980 | 9,336,294.82 |
+
+**Insight.** Items under $25 are 78.1% of all purchase lines but only 42.0% of spend. Items of $100 and more are just 2.4% of lines but 22.6% of spend. Volume comes from cheap everyday goods, while revenue depends heavily on a small number of expensive purchases.
+
+#### Q07 · Top three categories per year — *Advanced*
+
+**Question.** Leaving out unknown and gift-card items, which three categories led each year, and what share did each take?
+**How it works.** Ranks categories within each year **without window functions**: a correlated `COUNT(*)` subquery counts the categories that sold more (rank = that count + 1), and another subquery gives the year's total for the share.
+
+```sql
+WITH category_year AS (
+  SELECT YEAR(pl.order_date) AS order_year,
+         p.category,
+         SUM(pl.unit_price * pl.quantity) AS spend
+  FROM purchase_line pl
+  JOIN product p ON p.asin = pl.asin
+  WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+    AND p.category IS NOT NULL
+    AND p.category NOT LIKE '%GIFT_CARD%'
+  GROUP BY YEAR(pl.order_date), p.category
+),
+ranked AS (
+  SELECT c.order_year, c.category, c.spend,
+         1 + (SELECT COUNT(*) FROM category_year c2          -- rank = categories that sold more, plus one
+              WHERE c2.order_year = c.order_year AND c2.spend > c.spend) AS rank_in_year,
+         100 * c.spend / (SELECT SUM(c3.spend) FROM category_year c3
+                          WHERE c3.order_year = c.order_year) AS share
+  FROM category_year c
+)
+SELECT order_year, rank_in_year, category,
+       ROUND(spend, 2) AS spend_usd,
+       ROUND(share, 1) AS share_pct
+FROM ranked
+WHERE rank_in_year <= 3
+ORDER BY order_year, rank_in_year;
+```
+
+| `order_year` | `rank_in_year` | `category` | `spend_usd` | `share_pct` |
+| ---: | ---: | --- | ---: | ---: |
+| 2018 | 1 | ABIS_BOOK | 256,917.07 | 5.4 |
+| 2018 | 2 | PET_FOOD | 81,764.76 | 1.7 |
+| 2018 | 3 | SHOES | 79,275.06 | 1.7 |
+| 2019 | 1 | ABIS_BOOK | 244,409.90 | 4.2 |
+| 2019 | 2 | NOTEBOOK_COMPUTER | 112,871.33 | 2.0 |
+| 2019 | 3 | PET_FOOD | 104,091.41 | 1.8 |
+| 2020 | 1 | ABIS_BOOK | 286,819.29 | 3.4 |
+| 2020 | 2 | PET_FOOD | 166,156.74 | 2.0 |
+| 2020 | 3 | NUTRITIONAL_SUPPLEMENT | 125,762.42 | 1.5 |
+| 2021 | 1 | ABIS_BOOK | 292,517.49 | 2.8 |
+| 2021 | 2 | PET_FOOD | 188,120.21 | 1.8 |
+| 2021 | 3 | NOTEBOOK_COMPUTER | 160,830.26 | 1.6 |
+| 2022 | 1 | ABIS_BOOK | 200,778.36 | 2.4 |
+| 2022 | 2 | PET_FOOD | 181,459.22 | 2.1 |
+| 2022 | 3 | NUTRITIONAL_SUPPLEMENT | 135,217.70 | 1.6 |
+
+**Insight.** Books ranked first every year, yet their share fell from 5.4% (2018) to 2.4% (2022) as spending spread across more categories. Pet food was second in four of the five years. The remaining top-three slot rotated among shoes (2018), notebook computers (2019, 2021), and nutritional supplements (2020, 2022).
+
+#### Q08 · Pandemic winners: share gains in 2020 — *Advanced*
+
+**Question.** Which categories gained the most share of spending in 2020, the first pandemic year?
+**How it works.** Conditional sums split each category's spend into 2019 and 2020 in one scan, scalar subqueries supply each year's total, and the shares are compared.
+
+```sql
+WITH category_spend AS (
+  SELECT COALESCE(p.category, 'UNKNOWN') AS category,
+         SUM(CASE WHEN pl.order_date <  '2020-01-01' THEN pl.unit_price * pl.quantity ELSE 0 END) AS spend_2019,
+         SUM(CASE WHEN pl.order_date >= '2020-01-01' THEN pl.unit_price * pl.quantity ELSE 0 END) AS spend_2020
+  FROM purchase_line pl
+  JOIN product p ON p.asin = pl.asin
+  WHERE pl.order_date BETWEEN '2019-01-01' AND '2020-12-31'
+  GROUP BY COALESCE(p.category, 'UNKNOWN')
+),
+shares AS (
+  SELECT category, spend_2019, spend_2020,
+         100 * spend_2019 / (SELECT SUM(spend_2019) FROM category_spend) AS share_2019,
+         100 * spend_2020 / (SELECT SUM(spend_2020) FROM category_spend) AS share_2020
+  FROM category_spend
+)
+SELECT category,
+       ROUND(spend_2019, 2) AS spend_2019_usd,
+       ROUND(spend_2020, 2) AS spend_2020_usd,
+       ROUND(share_2019, 2) AS share_2019_pct,
+       ROUND(share_2020, 2) AS share_2020_pct,
+       ROUND(share_2020 - share_2019, 2) AS share_change_pts
+FROM shares
+ORDER BY share_change_pts DESC
+LIMIT 10;
+```
+
+| `category` | `spend_2019_usd` | `spend_2020_usd` | `share_2019_pct` | `share_2020_pct` | `share_change_pts` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SAFETY_MASK | 200.80 | 28,890.75 | 0.00 | 0.31 | 0.31 |
+| CHAIR | 28,587.47 | 69,285.50 | 0.44 | 0.74 | 0.30 |
+| DESK | 12,327.62 | 40,186.79 | 0.19 | 0.43 | 0.24 |
+| PET_FOOD | 104,091.41 | 166,156.74 | 1.62 | 1.78 | 0.16 |
+| COFFEE | 26,976.45 | 53,821.16 | 0.42 | 0.58 | 0.16 |
+| AIR_PURIFIER | 8,309.83 | 27,064.55 | 0.13 | 0.29 | 0.16 |
+| MONITOR | 34,795.87 | 65,383.47 | 0.54 | 0.70 | 0.16 |
+| MEDICATION | 23,728.73 | 48,248.16 | 0.37 | 0.52 | 0.15 |
+| DRINK_FLAVORED | 13,955.46 | 32,765.73 | 0.22 | 0.35 | 0.13 |
+| VIDEO_GAME_CONSOLE | 23,457.10 | 43,928.13 | 0.36 | 0.47 | 0.11 |
+
+**Insight.** The biggest share gains match the pandemic's work-from-home and health needs: safety masks (from $201 to $28,891), chairs, desks, monitors, coffee, air purifiers, and medication. The absolute share changes are small (at most 0.31 points) because spending is spread across about 1,800 categories.
+
+#### Q23 · Categories that bring buyers back — *Advanced (view)*
+
+**Question.** Which product categories have the highest proportion of buyers who purchased from that category on two or more different days?
+**How it works.** The view `vw_waqas_customer_category_activity` holds one row per category and customer with the number of distinct purchase days. `HAVING COUNT(*) >= 100` keeps categories with at least 100 buyers, and a scalar subquery compares each category with the average across those categories.
+
+```sql
+CREATE OR REPLACE VIEW vw_waqas_customer_category_activity AS
+SELECT p.category,
+       pl.response_id,
+       COUNT(DISTINCT pl.order_date) AS distinct_purchase_days,
+       SUM(pl.unit_price * pl.quantity) AS customer_category_spend
+FROM purchase_line pl
+JOIN product p
+    ON p.asin = pl.asin
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  AND p.category IS NOT NULL
+  AND p.category NOT LIKE '%GIFT_CARD%'
+GROUP BY p.category, pl.response_id;
+
+WITH category_repeat AS (
+    SELECT category,
+           COUNT(*) AS category_buyers,
+           SUM(CASE WHEN distinct_purchase_days >= 2 THEN 1 ELSE 0 END)
+               AS repeat_category_buyers,
+           ROUND(AVG(customer_category_spend), 2)
+               AS average_spend_per_buyer_usd
+    FROM vw_waqas_customer_category_activity
+    GROUP BY category
+    HAVING COUNT(*) >= 100
+)
+SELECT category,
+       category_buyers,
+       repeat_category_buyers,
+       ROUND(100.0 * repeat_category_buyers / category_buyers, 1)
+           AS repeat_category_buyer_pct,
+       CASE
+           WHEN 100.0 * repeat_category_buyers / category_buyers > (
+               SELECT AVG(100.0 * repeat_category_buyers / category_buyers)
+               FROM category_repeat
+           ) THEN 'Above eligible-category average'
+           ELSE 'At or below eligible-category average'
+       END AS comparison_to_eligible_category_average,
+       average_spend_per_buyer_usd
+FROM category_repeat
+ORDER BY repeat_category_buyer_pct DESC, category_buyers DESC, category
+LIMIT 15;
+```
+
+| `category` | `category_buyers` | `repeat_category_buyers` | `repeat_category_buyer_pct` | `comparison_to_eligible_category_average` | `average_spend_per_buyer_usd` |
+| --- | ---: | ---: | ---: | --- | ---: |
+| ABIS_BOOK | 4,186 | 3,609 | 86.2 | Above eligible-category average | 306.13 |
+| PET_FOOD | 2,012 | 1,549 | 77.0 | Above eligible-category average | 358.64 |
+| SHIRT | 3,277 | 2,440 | 74.5 | Above eligible-category average | 147.36 |
+| NUTRITIONAL_SUPPLEMENT | 2,672 | 1,986 | 74.3 | Above eligible-category average | 217.19 |
+| ELECTRONIC_CABLE | 3,454 | 2,510 | 72.7 | Above eligible-category average | 60.92 |
+| CELLULAR_PHONE_CASE | 3,402 | 2,436 | 71.6 | Above eligible-category average | 63.31 |
+| PANTS | 2,654 | 1,824 | 68.7 | Above eligible-category average | 142.42 |
+| HEALTH_PERSONAL_CARE | 3,148 | 2,155 | 68.5 | Above eligible-category average | 91.49 |
+| MEDICATION | 2,372 | 1,604 | 67.6 | Above eligible-category average | 88.02 |
+| SKIN_MOISTURIZER | 2,603 | 1,749 | 67.2 | Above eligible-category average | 75.13 |
+| SHOES | 2,696 | 1,809 | 67.1 | Above eligible-category average | 199.95 |
+| HEADPHONES | 3,247 | 2,169 | 66.8 | Above eligible-category average | 162.37 |
+| ANIMAL_LITTER | 639 | 426 | 66.7 | Above eligible-category average | 146.65 |
+| VITAMIN | 1,859 | 1,232 | 66.3 | Above eligible-category average | 95.12 |
+| PET_SUPPLIES | 2,039 | 1,324 | 64.9 | Above eligible-category average | 88.70 |
+
+**Insight.** Books have the most loyal buyers: 86.2% of the 4,186 book buyers bought books on at least two different days. Pet food (77.0%) combines high loyalty with the highest spend per buyer in the list ($358.64). Shirts, nutritional supplements, electronic cables, and phone cases follow (71.6–74.5%) — natural candidates for reorder reminders.
+
+#### Q24 · Top three categories in each shipping region — *Advanced*
+
+**Question.** Which three product categories produced the most revenue in each U.S. Census region of the shipping address?
+**How it works.** A five-table join (`purchase_line → product`, and `purchase_line → state → census_division → census_region`). `DENSE_RANK()` partitioned by region ranks categories, and a window `SUM()` over the same partition gives each region's total for the share.
+
+```sql
+WITH region_category_spend AS (
+    SELECT r.region_name AS shipping_region,
+           p.category,
+           COUNT(DISTINCT pl.response_id) AS category_buyers,
+           SUM(pl.unit_price * pl.quantity) AS category_spend
+    FROM purchase_line pl
+    JOIN product p
+        ON p.asin = pl.asin
+    JOIN state s
+        ON s.state_code = pl.ship_state_code
+    JOIN census_division d
+        ON d.division_id = s.division_id
+    JOIN census_region r
+        ON r.region_id = d.region_id
+    WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+      AND p.category IS NOT NULL
+      AND p.category NOT LIKE '%GIFT_CARD%'
+    GROUP BY r.region_name, p.category
+),
+regional_ranks AS (
+    SELECT shipping_region,
+           category,
+           category_buyers,
+           category_spend,
+           DENSE_RANK() OVER (
+               PARTITION BY shipping_region
+               ORDER BY category_spend DESC
+           ) AS category_rank,
+           SUM(category_spend) OVER (
+               PARTITION BY shipping_region
+           ) AS total_region_category_spend
+    FROM region_category_spend
+)
+SELECT shipping_region,
+       category_rank,
+       category,
+       category_buyers,
+       ROUND(category_spend, 2) AS category_spend_usd,
+       CASE
+           WHEN total_region_category_spend = 0 THEN NULL
+           ELSE ROUND(100.0 * category_spend /
+                      total_region_category_spend, 1)
+       END AS share_of_region_spend_pct
+FROM regional_ranks
+WHERE category_rank <= 3
+ORDER BY shipping_region, category_rank, category;
+```
+
+| `shipping_region` | `category_rank` | `category` | `category_buyers` | `category_spend_usd` | `share_of_region_spend_pct` |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Midwest | 1 | ABIS_BOOK | 1,173 | 311,637.26 | 3.9 |
+| Midwest | 2 | PET_FOOD | 496 | 148,753.09 | 1.8 |
+| Midwest | 3 | SHOES | 637 | 120,110.41 | 1.5 |
+| Northeast | 1 | ABIS_BOOK | 1,005 | 235,739.88 | 3.4 |
+| Northeast | 2 | PET_FOOD | 377 | 136,571.96 | 2.0 |
+| Northeast | 3 | NUTRITIONAL_SUPPLEMENT | 530 | 122,588.45 | 1.8 |
+| South | 1 | ABIS_BOOK | 1,841 | 441,095.24 | 3.3 |
+| South | 2 | PET_FOOD | 801 | 273,990.10 | 2.0 |
+| South | 3 | NOTEBOOK_COMPUTER | 268 | 201,698.06 | 1.5 |
+| West | 1 | ABIS_BOOK | 1,149 | 254,673.81 | 3.1 |
+| West | 2 | PET_FOOD | 437 | 149,428.82 | 1.8 |
+| West | 3 | NUTRITIONAL_SUPPLEMENT | 628 | 136,918.05 | 1.7 |
+
+**Insight.** National taste is remarkably uniform: books are first and pet food second in all four regions. Regions differ only in third place — shoes in the Midwest, nutritional supplements in the Northeast and West, notebook computers in the South. No category exceeds 3.9% of a region's spend, which shows a long tail of purchases.
+
+#### Q25 · Categories bought in multiples — *Advanced*
+
+**Question.** Which established product categories most often have purchase lines containing multiple units (quantity ≥ 2)?
+**How it works.** Conditional aggregation counts multi-unit lines per category, a CTE keeps categories with at least 500 lines, and `DENSE_RANK()` orders them by multi-unit rate (ties share a rank).
+
+```sql
+WITH category_line_metrics AS (
+    SELECT p.category,
+           COUNT(*) AS purchase_lines,
+           SUM(CASE WHEN pl.quantity >= 2 THEN 1 ELSE 0 END)
+               AS multi_unit_lines,
+           SUM(pl.quantity) AS units_purchased
+    FROM purchase_line pl
+    JOIN product p
+        ON p.asin = pl.asin
+    WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+      AND pl.quantity > 0
+      AND p.category IS NOT NULL
+      AND p.category NOT LIKE '%GIFT_CARD%'
+    GROUP BY p.category
+),
+eligible_categories AS (
+    SELECT category,
+           purchase_lines,
+           multi_unit_lines,
+           units_purchased,
+           100.0 * multi_unit_lines / purchase_lines AS multi_unit_pct
+    FROM category_line_metrics
+    WHERE purchase_lines >= 500
+)
+SELECT DENSE_RANK() OVER (
+           ORDER BY multi_unit_pct DESC
+       ) AS category_rank,
+       category,
+       purchase_lines,
+       multi_unit_lines,
+       units_purchased,
+       ROUND(multi_unit_pct, 1) AS multi_unit_purchase_line_pct
+FROM eligible_categories
+ORDER BY category_rank, category
+LIMIT 15;
+```
+
+| `category_rank` | `category` | `purchase_lines` | `multi_unit_lines` | `units_purchased` | `multi_unit_purchase_line_pct` |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | DAIRY_BASED_YOGURT | 1,772 | 680 | 2,952 | 38.4 |
+| 2 | PACKAGED_SOUP_AND_STEW | 3,838 | 1,121 | 6,186 | 29.2 |
+| 3 | LEGUME | 2,087 | 570 | 3,106 | 27.3 |
+| 4 | RICE_MIX | 699 | 178 | 1,070 | 25.5 |
+| 5 | FISH | 1,910 | 469 | 2,787 | 24.6 |
+| 6 | WALL_PLATE | 648 | 159 | 996 | 24.5 |
+| 7 | WATER | 4,487 | 1,081 | 6,184 | 24.1 |
+| 8 | PIZZA | 668 | 157 | 867 | 23.5 |
+| 9 | JERKY | 2,092 | 489 | 3,173 | 23.4 |
+| 10 | NOODLE | 3,534 | 806 | 5,205 | 22.8 |
+| 11 | PHOTOGRAPHIC_FILM | 519 | 106 | 638 | 20.4 |
+| 12 | FOOD | 11,601 | 2,320 | 15,665 | 20.0 |
+| 13 | FABRIC | 769 | 141 | 1,045 | 18.3 |
+| 14 | CURTAIN | 4,321 | 772 | 5,483 | 17.9 |
+| 15 | GAS_SMOKE_FIRE_ALARM | 668 | 118 | 856 | 17.7 |
+
+**Insight.** Pantry and grocery items dominate multi-unit buying: yogurt (38.4% of lines), packaged soup (29.2%), legumes, rice mixes, fish, water, and noodles. Some non-food items also appear because they are naturally bought in sets — wall plates, curtains, and smoke alarms. These categories suit multipacks and bundle discounts.
 
 ---
 
@@ -1042,11 +1441,35 @@ Every section also has expandable "Full query results" tables showing the unmodi
 
 ---
 
-<!-- ▼ SLOT 13 · OWNER: Waqas · paste 13_references.md (from your *_PART.md) below this line ▼ -->
+## 9. References & AI Use Acknowledgement
 
-*[Slot 13 — Waqas: paste `13_references.md` here]*
+### 9.1 References (APA 7)
 
-<!-- ▲ END SLOT 13 ▲ -->
+Berke, A., Calacci, D., Mahari, R., Yabe, T., Larson, K., & Pentland, S. (2023). *Open e-commerce 1.0: Five years of crowdsourced U.S. Amazon purchase histories with user demographics* (Version 1.0) [Data set]. Harvard Dataverse. https://doi.org/10.7910/DVN/YGLYDY
+
+Berke, A., Calacci, D., Mahari, R., Yabe, T., Larson, K., & Pentland, S. (2024). Open e-commerce 1.0, five years of crowdsourced U.S. Amazon purchase histories with user demographics. *Scientific Data, 11*(1), Article 491. https://doi.org/10.1038/s41597-024-03329-6
+
+Group 3. (2026). *data201-group3-project* [Source code]. GitHub. https://github.com/Manomaysubban-Narasimha/data201-group3-project
+
+JGraph. (n.d.). *draw.io (diagrams.net)* [Computer software]. https://www.drawio.com
+
+Liu, G. (2026). *DATA 201: Database technologies for data intelligence applications* [Lecture slides, Lectures 1–14]. Department of Applied Data Science, San José State University.
+
+Mermaid. (2024). *Mermaid* (Version 10.9.1) [Computer software]. https://mermaid.js.org
+
+Oracle. (n.d.). *MySQL 8.0 reference manual*. Retrieved November 29, 2026, from https://dev.mysql.com/doc/refman/8.0/en/
+
+PyMySQL contributors. (2026). *PyMySQL* (Version 1.2.4) [Computer software]. https://github.com/PyMySQL/PyMySQL
+
+Streamlit. (2026). *Streamlit* (Version 1.67.0) [Computer software]. https://github.com/streamlit/streamlit
+
+The pandas development team. (2026). *pandas* (Version 2.3.3) [Computer software]. https://pandas.pydata.org
+
+U.S. Census Bureau. (n.d.). *ANSI codes for states* [Data set]. Retrieved from https://www.census.gov/library/reference/code-lists/ansi/ansi-codes-for-states.html
+
+U.S. Census Bureau. (2023). *Vintage 2023 national and state population estimates* [Data set]. https://www.census.gov/newsroom/press-kits/2023/national-state-population-estimates.html
+
+VanderPlas, J., Granger, B., Heer, J., Moritz, D., Wongsuphasawat, K., Satyanarayan, A., Lees, E., Timofeev, I., Welsh, B., & Sievert, S. (2018). Altair: Interactive statistical visualizations for Python. *Journal of Open Source Software, 3*(32), Article 1057. https://doi.org/10.21105/joss.01057
 
 ---
 

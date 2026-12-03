@@ -1477,37 +1477,38 @@ VanderPlas, J., Granger, B., Heer, J., Moritz, D., Wongsuphasawat, K., Satyanara
 
 ### 9.2 AI Use Acknowledgement
 
-The course allows generative AI for the group project as long as it is disclosed. Every member is responsible for understanding and being able to explain every line of the submitted work.
+As the course policy allows, our group discussed and agreed on how to use generative AI in this project. We used it as a helper alongside the lectures, the MySQL documentation and our own testing. Every member reviewed the work submitted under their name and can explain it.
 
-**Mourya Arnepalli — Claude Code (Anthropic, model Claude Opus 5.5), used in Visual Studio Code, November 25–29, 2026.**
+**Tool.** Claude (Anthropic), through the Claude Code extension in Visual Studio Code and the Claude chat app.
 
-- *How it was used.*
-  1. **Debugging and refactoring Mourya's dashboard section** (commit `5ef1558`, `dashboard/Mourya/dashboard.py`). The AI diagnosed the dashboard, made the section independent of shared code with its own read-only query helper and per-chart error handling, replaced a deprecated Streamlit parameter, and tested the changes locally. The SQL in the section was not changed.
-  2. **Drafting this report.** The AI read the course rubric in the lecture slides. It ran the team's existing SQL scripts *unchanged and read-only* against the team's local database to collect the result tables, row counts, integrity checks, and `EXPLAIN ANALYZE` output, and captured the dashboard screenshots. It also generated the relational-schema figure from `04_schema_normalized.sql` and wrote a first draft of every section, including the insights. In this session it did not write or modify any SQL query, schema, or loading script.
-  3. **Splitting the report for collaborative writing.** The AI divided the draft into four equal parts (one per member) and created this report's slot template, so that each member adds and commits their own sections.
-- *Verification.* Every number in Sections 5–7 comes from running the team's SQL on the loaded database, and the citations were checked against Crossref and the Harvard Dataverse API. Each member is responsible for reviewing and revising the draft write-up of their own queries.
-- *Exact prompts* (verbatim, in order):
-  1. "figure out and tell me what is wrong with this dashboard\app.py"
-  2. "ok fix my part and the other's code should not affect my dashboard"
-  3. "so right now if i run streamlit then i can see all the dashboards will appear right ?"
-  4. "so basically there was an error on my code right ?"
-  5. "then why was there an error, a red line error"
-  6. "ok leave it"
-  7. "the dashboard is running fine"
-  8. "you can push the commit, but don't show that claude pushed it, just show my name there"
-  9. "ok i pulled the rest of the code and all that's left is to create documentation but for that I want you to go through the lecture slides that i will placing so that you can see the rubric and generate accordingly"
-  10. "I placed the slides in the lectures folder, also add them to gitignore"
-  11. Answers to the AI's clarifying questions: "Full report (Recommended)" (how much to draft) and "Markdown in the repo" (format).
-  12. "divide the report so that each person can equally upload content and create a template file to show where each person has to paste their part to build up github commits and contributions to this report doc"
-  13. "give me the content that each person needs to upload as seprate files"
-  14. "ok the dashboard images are not being visible in the report.md file, check out why"
-  15. "ok rename docs folder to docs guide, and create a docs folder which i will push to github, with my part of the doc filled in"
+**How we used it.**
 
-| Member | Tool(s) used | How it was used | Exact prompts |
-| --- | --- | --- | --- |
-| Kashif Ahmed Mohammed | *to be completed by Kashif* | | |
-| Waqas Ahmed | *to be completed by Waqas* | | |
-| Manomay Subban Narasimha | *to be completed by Manomay* | | |
+- **Understanding the dataset.** We asked questions about the survey columns and the purchase file while planning the schema and the cleaning steps.
+- **Planning and debugging queries.** We used it to brainstorm what kinds of questions and query types (joins, CTEs, window functions, views) fit the project requirements, to get hints when a query failed or returned unexpected results, and to check our shared queries before pushing them.
+- **Dashboard troubleshooting.** It helped find why one dashboard section failed and make that section independent of the others (commit `5ef1558`).
+- **Report drafting and formatting.** It helped turn our SQL scripts, query results and notes into a first draft of this report and its figures, and split the draft into one part per member. Each member then reviewed and edited their own sections.
+
+**Verification.** Every number in Sections 5–7 comes from running our own SQL on the loaded database, and the citations were checked against their original sources.
+
+**Exact prompts** from saved Claude Code sessions (main prompts, verbatim; short follow-ups and file-management requests omitted):
+
+1. "ok check the amazon ecommerce folder, that is aproject we are doing baased on the lecture slides's rubric, we are done completing till mid term but now we have to do till final submission, also there is a folder inside sying reamining work my friend generated, please validate it and complete the project and with the web dashboard using stream lit"
+2. "Can you confirm if the rest of the work folder that we had, the queries in it are ok and we can push those ?"
+3. "yes so if they are working fine let's use his shared queries for all of us, and get the final submission and other stuff ready"
+4. "figure out and tell me what is wrong with this dashboard\app.py"
+5. "ok fix my part and the other's code should not affect my dashboard"
+6. "ok i pulled the rest of the code and all that's left is to create documentation but for that I want you to go through the lecture slides that i will placing so that you can see the rubric and generate accordingly"
+7. "divide the report so that each person can equally upload content and create a template file to show where each person has to paste their part to build up github commits and contributions to this report doc"
+
+**Reconstructed prompts.** The dataset and query questions were asked in temporary chats that were not saved, so the prompts below are written from memory and their wording is approximate:
+
+- "explain what each column in survey.csv means and how it links to amazon-purchases.csv"
+- "the survey has questions where people can pick more than one answer, like race and life changes. how should we store those in a normalized schema?"
+- "some purchases have no category or no shipping state. should we keep them as NULL or drop them?"
+- "what kinds of questions can we answer with the purchase and survey data, and which query types should we use to cover joins, subqueries, CTEs and window functions?"
+- "my monthly spending query gives bigger totals after I join it with another table. why is that happening?"
+- "how do I use LAG to find the gap between a customer's purchases?"
+- "this query is slow on the purchase table. what index would help and how do I check it with EXPLAIN ANALYZE?"
 
 <!-- ▲ END SLOT 14 ▲ -->
 

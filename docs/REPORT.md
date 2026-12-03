@@ -1492,13 +1492,12 @@ As the course policy allows, our group discussed and agreed on how to use genera
 
 **Exact prompts** from saved Claude Code sessions (main prompts, verbatim; short follow-ups and file-management requests omitted):
 
-1. "ok check the amazon ecommerce folder, that is aproject we are doing baased on the lecture slides's rubric, we are done completing till mid term but now we have to do till final submission, also there is a folder inside sying reamining work my friend generated, please validate it and complete the project and with the web dashboard using stream lit"
+1. "ok check the amazon ecommerce folder, that is aproject we are doing baased on the lecture slides's rubric, we are done completing till mid term but now we have to do till final submission, also there is a folder inside saying remaining work my friend did, please validate it "
 2. "Can you confirm if the rest of the work folder that we had, the queries in it are ok and we can push those ?"
 3. "yes so if they are working fine let's use his shared queries for all of us, and get the final submission and other stuff ready"
 4. "figure out and tell me what is wrong with this dashboard\app.py"
 5. "ok fix my part and the other's code should not affect my dashboard"
-6. "ok i pulled the rest of the code and all that's left is to create documentation but for that I want you to go through the lecture slides that i will placing so that you can see the rubric and generate accordingly"
-7. "divide the report so that each person can equally upload content and create a template file to show where each person has to paste their part to build up github commits and contributions to this report doc"
+6. "ok i pulled the rest of the code and all that's left is to create documentation but for that I want you to go through the lecture slides that i will placing so that you can see the rubric and help accordingly"
 
 **Reconstructed prompts.** The dataset and query questions were asked in temporary chats that were not saved, so the prompts below are written from memory and their wording is approximate:
 

@@ -146,7 +146,7 @@ In the final schema, every non-key attribute depends on the key, the whole key, 
 
 ### 6.1 Query portfolio and coverage
 
-The team wrote **28 queries — 8 basic and 20 advanced, seven per member** — all saved in `SqlScripts/06_analytical_queries.sql`. Every member's advanced queries span at least four of the advanced categories (subqueries, CTEs, window functions, views); the index work in Section 6.5 covers indexing and performance. Multi-table joins of three or more tables appear in Q13 (4 tables), Q17 (3 tables, through a view), and Q24, Q26, and Q28 (5 tables). The runtimes below are from one run on a laptop with MySQL 8.0.46 and the index from Section 6.5 in place.
+The team wrote **28 queries — 8 basic and 20 advanced, seven per member** — all saved in `SqlScripts/06_analytical_queries.sql`. Every member's advanced queries span at least four of the advanced categories (subqueries, CTEs, window functions, views); the index work in Section 6.6 covers indexing and performance. Multi-table joins of three or more tables appear in Q13 (4 tables), Q17 (3 tables, through a view), and Q24, Q26, and Q28 (5 tables). The runtimes below are from one run on a laptop with MySQL 8.0.46 and the index from Section 6.6 in place.
 
 | # | Member | Type | Techniques | Runtime (s) |
 | --- | --- | --- | --- | ---: |
@@ -1356,10 +1356,19 @@ CREATE INDEX idx_pl_order_date_cover_spend
 | --- | --- | --- |
 | `EXPLAIN` access type | `ALL` (full table scan) | `range` on `idx_pl_order_date_cover_spend` |
 | Rows examined (optimizer estimate) | 1,842,086 (11.1% filtered) | 72,494 (100% filtered) |
+| Optimizer cost estimate | 206,636 | 22,067 |
 | `Extra` | `Using where` | `Using where; Using index` (no table lookups) |
 | `EXPLAIN ANALYZE` actual time | **977 ms** (table scan of 1.85 M rows) | **42.9 ms** (index range scan of 38,328 rows) |
 | Wall-clock time, three runs | 0.75 / 0.75 / 0.73 s | 0.04 / 0.04 / 0.04 s |
 | Result | 38,328 lines · 3,726 customers · $935,793.58 | identical |
+
+The `EXPLAIN ANALYZE` plan without the index (full table scan):
+
+```text
+-> Aggregate: sum((purchase_line.unit_price * purchase_line.quantity)), count(0), count(distinct purchase_line.response_id)  (actual time=977..977 rows=1 loops=1)
+    -> Filter: ((purchase_line.order_date >= DATE'2022-10-01') and (purchase_line.order_date < DATE'2022-11-01'))  (actual time=0.877..946 rows=38328 loops=1)
+        -> Table scan on purchase_line  (actual time=0.616..758 rows=1.85e+6 loops=1)
+```
 
 The `EXPLAIN ANALYZE` plan with the index:
 

@@ -134,7 +134,50 @@ In the final schema, every non-key attribute depends on the key, the whole key, 
 
 <!-- ▼ SLOT 04 · OWNER: Kashif · paste 04_setup_loading.md (from your *_PART.md) below this line ▼ -->
 
-*[Slot 04 — Kashif: paste `04_setup_loading.md` here]*
+## 5. Database Setup & Loading (MySQL)
+
+**Environment.** MySQL Community Server 8 (we tested on 8.0.46; the README requires 8.4 or 8.0.18+ for `EXPLAIN ANALYZE`), MySQL Workbench, and Python 3.12+ for the dashboard. The README gives full installation and run steps for Windows and macOS.
+
+**Pipeline.** The raw files are loaded unchanged into staging tables, cleaned in SQL, and then copied into the normalized tables. Every step is a script in `SqlScripts/`, run in this order:
+
+| Order | Script | What it does |
+| ---: | --- | --- |
+| 1 | `04_schema_normalized.sql` | Creates the `amazon_ecommerce` database (utf8mb4) and the 8 normalized tables with all constraints |
+| 2 | `01_schema_staging.sql` | Creates 7 staging tables that mirror the raw files (all text) |
+| 3 | `02_dataloading_staging.sql` | `LOAD DATA INFILE` for the four files, with explicit character sets and line endings; `@skip` discards 55 unused Census columns |
+| 4 | `03_datacleaning_staging.sql` | Cleans values, splits multi-select answers (1NF), and flattens the Census hierarchy with a three-way self-join |
+| 5 | `05_dataloading_normalized.sql` | `INSERT … SELECT` into the final tables, resolves product titles with CTEs, drops the 991 invalid rows, runs `ANALYZE TABLE`, and reconciles row counts and spend |
+| 6 | `indexes.sql` | Index demonstration (Section 6.5) |
+| 7 | `06_analytical_queries.sql` | The 28 analytical queries and their 4 views |
+
+**Final row counts** (verified on the loaded database; they match the expected counts in the README):
+
+| Table | Rows | | Staging table | Rows |
+| --- | ---: | --- | --- | ---: |
+| `census_region` | 4 | | `stg_census_codes` | 57 |
+| `census_division` | 9 | | `stg_census_areas` | 66 |
+| `state` | 52 | | `stg_census` (flattened) | 52 |
+| `customer` | 5,027 | | `stg_survey` | 5,027 |
+| `customer_race` | 5,329 | | `stg_survey_race` | 5,329 |
+| `customer_life_change` | 2,055 | | `stg_survey_life_change` | 2,055 |
+| `product` | 939,072 | | `stg_purchase` | 1,850,717 |
+| `purchase_line` | 1,849,726 | | | |
+| **Total (normalized)** | **2,801,274** | | | |
+
+**Integrity checks.** Beyond the foreign keys, which MySQL enforces on insert, we checked the loaded data directly:
+
+| Check | Result |
+| --- | ---: |
+| `purchase_line` rows whose customer, product, or shipping state does not exist | 0 / 0 / 0 |
+| Duplicate `line_id` values | 0 |
+| Staged rows to keep vs. loaded `purchase_line` rows (script 5 reconciliation) | 1,849,726 = 1,849,726 |
+| Survey rows vs. `customer` rows | 5,027 = 5,027 |
+| Raw purchase rows − 973 without ASIN − 18 out of range | 1,850,717 − 991 = 1,849,726 |
+| Order-date range in `purchase_line` | 2018-01-01 to 2023-03-22 |
+| Customers with at least one purchase | 5,022 |
+| Purchase lines in the study window (Jan 2018 – Oct 2022) | 1,736,115 |
+| Total spend loaded | $44,031,716.19 |
+
 
 <!-- ▲ END SLOT 04 ▲ -->
 

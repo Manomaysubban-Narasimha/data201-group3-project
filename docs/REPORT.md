@@ -1825,7 +1825,33 @@ Every section also has expandable "Full query results" tables showing the unmodi
 
 <!-- ▼ SLOT 12 · OWNER: Kashif · paste 12_conclusion.md (from your *_PART.md) below this line ▼ -->
 
-*[Slot 12 — Kashif: paste `12_conclusion.md` here]*
+
+## 8. Conclusion & Future Work
+
+### 8.1 Answers to the project questions
+
+- **Time.** Spending doubled from 2018 to 2021. Growth jumped in 2020 (+48.7% for January–October) and then plateaued in 2022. It came almost entirely from existing customers spending more (+78% per active customer per month) and shopping on more days within a month (repeat-day share 66–74% → 76–81%), not from new customers. December peaks every year.
+- **Products.** Spending is spread across about 1,800 categories. Books and pet food lead every year, income bracket, and region. Consumables (pet food, drinks, supplements) are rebought every 2–5 months, groceries are bought in multiples, and the pandemic visibly shifted spending toward home-office and health goods.
+- **Customers.** Spending rises with income (2.6× from the lowest to the highest bracket) and is concentrated: the top 10% of customers produce 36% of spend. Self-reported order frequency matches real behavior. Customers who lost a job in 2021 were more likely to cut 2022 spending by half (25% vs. 17%).
+- **Geography.** The South accounts for 35% of shipped spend. 7–11% of shipments go outside the customer's current state, and over half of customers ship to two or more states; customers who moved show the strongest out-of-state effect.
+
+### 8.2 Limitations, risks, and biases
+
+1. **Sample bias.** The participants are 5,027 volunteers who chose to share their data; they are not a random sample of Amazon shoppers or of the U.S. population. Totals describe this panel, not Amazon as a whole.
+2. **Survey timing.** Demographics and state of residence were reported once, at survey time, but are applied to purchases going back to 2018 (Q14 shows the effect for movers). Survey answers are self-reported.
+3. **Censoring and survivorship.** Histories start in January 2018 (Q22), and participants were recruited as active users, which inflates retention (Q19).
+4. **Missing product metadata.** 6.7% of products have no category; their spend (5.4% of the window) is excluded from category rankings. Categories are Amazon's fine-grained product types, so similar items can be split across labels.
+5. **Spend definition.** Spend is `unit_price × quantity`; returns, discounts, taxes, and shipping costs are not in the data.
+6. **Correlation, not causation.** Life-event comparisons (Q14, Q16, Q27) show associations only; we ran no statistical significance tests.
+
+### 8.3 Next steps
+
+1. Map the ~1,800 product types to a smaller category hierarchy (a new lookup table) so that category analysis is less fragmented.
+2. Add indexes for the heaviest query shapes — for example `(response_id, order_date)` for per-customer CTEs and `(asin, order_date)` for repurchase analysis — and measure each with `EXPLAIN ANALYZE`, or precompute monthly summary tables during loading.
+3. Weight results to Census demographics and add significance tests (e.g., chi-square for movers vs. non-movers) before drawing population-level conclusions.
+4. Add dashboard filters (date range, demographics) through parameterized queries, and connect with a least-privilege, read-only MySQL user.
+5. Make the loading scripts idempotent, so that a rebuild does not require dropping the database by hand.
+
 
 <!-- ▲ END SLOT 12 ▲ -->
 

@@ -1363,7 +1363,347 @@ ORDER BY order_year, age_group;
 
 <!-- ▼ SLOT 09 · OWNER: Kashif · paste 09_kashif_queries.md (from your *_PART.md) below this line ▼ -->
 
-*[Slot 09 — Kashif: paste `09_kashif_queries.md` here]*
+### 6.5 Kashif Ahmed Mohammed — geography and life events (Q13–Q16, Q26–Q28)
+
+#### Q13 · Spending by shipping region — *Basic*
+
+**Question.** Where do orders ship? What is the spend by Census region of the shipping address?
+**How it works.** Four-table `LEFT JOIN` (`purchase_line → state → census_division → census_region`) so that lines with no shipping address are kept. CASE and COALESCE label unshipped lines and Puerto Rico, which has no Census region.
+
+```sql
+SELECT COALESCE(r.region_name,
+                CASE WHEN pl.ship_state_code IS NULL THEN 'Not shipped (digital / gift card)'
+                     ELSE 'Puerto Rico (no Census region)' END) AS ship_region,
+       COUNT(*)                                AS purchase_lines,
+       COUNT(DISTINCT pl.response_id)          AS customers,
+       ROUND(SUM(pl.unit_price * pl.quantity), 2) AS spend_usd
+FROM purchase_line pl
+LEFT JOIN state s           ON s.state_code  = pl.ship_state_code   -- LEFT JOIN keeps unshipped lines
+LEFT JOIN census_division d ON d.division_id = s.division_id
+LEFT JOIN census_region r   ON r.region_id   = d.region_id
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+GROUP BY ship_region
+ORDER BY spend_usd DESC;
+```
+
+| `ship_region` | `purchase_lines` | `customers` | `spend_usd` |
+| --- | ---: | ---: | ---: |
+| South | 606,790 | 2,743 | 14,380,469.64 |
+| West | 366,571 | 1,774 | 8,810,891.52 |
+| Midwest | 365,629 | 1,709 | 8,563,432.86 |
+| Northeast | 315,279 | 1,480 | 7,359,653.31 |
+| Not shipped (digital / gift card) | 81,810 | 3,647 | 2,122,952.13 |
+| Puerto Rico (no Census region) | 36 | 10 | 1,038.43 |
+
+**Insight.** The South receives the most spending (34.9%), followed by the West (21.4%), the Midwest (20.8%), and the Northeast (17.8%). Unshipped digital and gift-card purchases account for 5.1% of spend and were bought by 3,647 customers. Puerto Rico is negligible (36 lines).
+
+#### Q14 · Do customers who moved ship out of state more? — *Basic*
+
+**Question.** Do customers who moved in 2021 ship outside their current state more often?
+**How it works.** A `LEFT JOIN` to `customer_life_change`, restricted to "Moved place of residence", splits customers into movers and non-movers. The average of a 0/1 CASE gives the share of lines shipped outside the state they currently live in.
+
+```sql
+SELECT CASE WHEN lc.response_id IS NULL THEN 'Did not move in 2021' ELSE 'Moved in 2021' END AS customer_group,
+       COUNT(DISTINCT c.response_id) AS customers,
+       COUNT(*)                      AS shipped_lines,
+       ROUND(100 * AVG(CASE WHEN pl.ship_state_code <> c.state_code THEN 1 ELSE 0 END), 1)
+                                     AS pct_shipped_outside_current_state
+FROM purchase_line pl
+JOIN customer c ON c.response_id = pl.response_id
+LEFT JOIN customer_life_change lc
+       ON lc.response_id = c.response_id AND lc.life_change = 'Moved place of residence'
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  AND pl.ship_state_code IS NOT NULL
+  AND c.state_code IS NOT NULL                 -- two respondents live outside the US
+GROUP BY customer_group;
+```
+
+| `customer_group` | `customers` | `shipped_lines` | `pct_shipped_outside_current_state` |
+| --- | ---: | ---: | ---: |
+| Did not move in 2021 | 3,879 | 1,324,254 | 5.9 |
+| Moved in 2021 | 1,070 | 329,341 | 21.6 |
+
+**Insight.** Movers ship outside their current state on 21.6% of lines, 3.7 times the 5.9% rate of non-movers. This is expected — before moving, they shipped to their old state — and it shows a key data limitation: the survey records the state of residence *at survey time*, not at the time of each purchase.
+
+#### Q15 · How long until customers rebuy the same product? — *Advanced*
+
+**Question.** When customers rebuy the same product, how many months pass between purchases?
+**How it works.** A CTE keeps (customer, product) pairs bought on at least two different days (`HAVING`) and measures the span from the first to the last purchase in calendar months. The pairs are aggregated *before* joining to `product`, which avoids a fan-out.
+
+```sql
+WITH repeats AS (            -- one row per customer and product bought on two or more different days
+  SELECT response_id, asin,
+         COUNT(DISTINCT order_date) - 1 AS repeat_purchases,
+         -- months from the first to the last purchase, counted by calendar month
+         (YEAR(MAX(order_date)) * 12 + MONTH(MAX(order_date)))
+           - (YEAR(MIN(order_date)) * 12 + MONTH(MIN(order_date))) AS months_first_to_last
+  FROM purchase_line
+  WHERE order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  GROUP BY response_id, asin
+  HAVING COUNT(DISTINCT order_date) >= 2
+)
+SELECT p.category,
+       COUNT(DISTINCT r.response_id) AS repeat_customers,
+       SUM(r.repeat_purchases)       AS repeat_purchases,
+       -- the gaps between purchases add up to first-to-last, so this is the average gap
+       ROUND(SUM(r.months_first_to_last) / SUM(r.repeat_purchases), 1) AS avg_months_between
+FROM repeats r
+JOIN product p ON p.asin = r.asin            -- aggregate first, then join (no fan-out)
+WHERE p.category IS NOT NULL
+GROUP BY p.category
+HAVING SUM(r.repeat_purchases) >= 100
+ORDER BY repeat_purchases DESC
+LIMIT 10;
+```
+
+| `category` | `repeat_customers` | `repeat_purchases` | `avg_months_between` |
+| --- | ---: | ---: | ---: |
+| PET_FOOD | 1,185 | 21,109 | 2.4 |
+| GIFT_CARD | 1,211 | 11,525 | 2.7 |
+| NUTRITIONAL_SUPPLEMENT | 1,298 | 10,841 | 3.6 |
+| COFFEE | 626 | 5,109 | 2.5 |
+| DRINK_FLAVORED | 508 | 4,948 | 2.0 |
+| VEGETABLE | 348 | 4,875 | 2.5 |
+| MEDICATION | 830 | 4,846 | 4.6 |
+| VITAMIN | 783 | 4,152 | 4.6 |
+| FOOD | 492 | 4,084 | 2.6 |
+| FRUIT | 302 | 3,861 | 2.2 |
+
+**Insight.** Pet food is the most repurchased category (21,109 repeat purchases by 1,185 customers, every 2.4 months on average). Drinks (2.0 months) and fruit (2.2) have the shortest cycles; medication and vitamins the longest (4.6). These intervals could set the timing of subscription or reminder offers. Gift cards are also bought repeatedly (every 2.7 months).
+
+#### Q16 · Which customers are slipping? — *Advanced*
+
+**Question.** What share of customers saw their January–October 2022 spending fall by half or more compared with the same months of 2019–2021?
+**How it works.** Conditional sums compute each customer's average Jan–Oct spend for 2019–2021 and their Jan–Oct 2022 spend in one scan. CASE flags "slipping" customers, and a correlated `EXISTS` subquery groups them by whether they reported losing a job in 2021.
+
+```sql
+WITH jan_oct AS (
+  SELECT response_id,
+         SUM(CASE WHEN order_date BETWEEN '2019-01-01' AND '2021-12-31' AND MONTH(order_date) <= 10
+                  THEN unit_price * quantity ELSE 0 END) / 3                        AS avg_jan_oct_2019_2021,
+         SUM(CASE WHEN order_date >= '2022-01-01' THEN unit_price * quantity ELSE 0 END) AS jan_oct_2022
+  FROM purchase_line
+  WHERE order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  GROUP BY response_id
+
+),
+flagged AS (
+  SELECT j.avg_jan_oct_2019_2021, j.jan_oct_2022,
+         CASE WHEN j.jan_oct_2022 <= 0.5 * j.avg_jan_oct_2019_2021 THEN 1 ELSE 0 END AS slipping,
+         CASE WHEN EXISTS (SELECT 1 FROM customer_life_change lc
+                           WHERE lc.response_id = j.response_id AND lc.life_change = 'Lost a job')
+              THEN 'Lost a job in 2021' ELSE 'No job loss reported' END AS customer_group
+  FROM jan_oct j
+  WHERE j.avg_jan_oct_2019_2021 > 0
+)
+SELECT customer_group,
+       COUNT(*)                          AS customers,
+       SUM(slipping)                     AS slipping_customers,
+       ROUND(100 * AVG(slipping), 1)     AS pct_slipping,
+       ROUND(AVG(avg_jan_oct_2019_2021), 2) AS avg_jan_oct_spend_2019_2021,
+       ROUND(AVG(jan_oct_2022), 2)       AS avg_jan_oct_spend_2022
+FROM flagged
+GROUP BY customer_group;
+```
+
+| `customer_group` | `customers` | `slipping_customers` | `pct_slipping` | `avg_jan_oct_spend_2019_2021` | `avg_jan_oct_spend_2022` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No job loss reported | 4,350 | 733 | 16.9 | 1,419.22 | 1,800.69 |
+| Lost a job in 2021 | 584 | 147 | 25.2 | 1,414.00 | 1,674.00 |
+
+**Insight.** 25.2% of customers who lost a job in 2021 were slipping in 2022, compared with 16.9% of the others. Yet average 2022 spending rose in *both* groups, so the decline is concentrated in a subset of customers — exactly the group a retention campaign would target. This is an association, not proof that the job loss caused the drop.
+
+#### Q26 · Out-of-state shipping by home region — *Advanced (view)*
+
+**Question.** How often are shipments sent outside the customer's current state of residence, by the customer's home Census region?
+**How it works.** The view `vw_kashif_home_region_shipping` joins five tables (`customer → state → census_division → census_region`, plus `purchase_line`) and uses conditional sums to count out-of-state lines and spend. The query turns these into percentages.
+
+```sql
+CREATE OR REPLACE VIEW vw_kashif_home_region_shipping AS
+SELECT r.region_name AS customer_home_region,
+       COUNT(*) AS shipped_purchase_lines,
+       COUNT(DISTINCT c.response_id) AS customers_with_shipped_lines,
+       SUM(CASE
+           WHEN pl.ship_state_code <> c.state_code THEN 1
+           ELSE 0
+       END) AS out_of_state_lines,
+       SUM(pl.unit_price * pl.quantity) AS shipped_spend,
+       SUM(CASE
+           WHEN pl.ship_state_code <> c.state_code
+               THEN pl.unit_price * pl.quantity
+           ELSE 0
+       END) AS out_of_state_spend
+FROM customer c
+JOIN state s
+    ON s.state_code = c.state_code
+JOIN census_division d
+    ON d.division_id = s.division_id
+JOIN census_region r
+    ON r.region_id = d.region_id
+JOIN purchase_line pl
+    ON pl.response_id = c.response_id
+WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+  AND pl.ship_state_code IS NOT NULL
+GROUP BY r.region_name;
+
+SELECT customer_home_region,
+       customers_with_shipped_lines,
+       shipped_purchase_lines,
+       out_of_state_lines,
+       ROUND(100.0 * out_of_state_lines / shipped_purchase_lines, 1)
+           AS out_of_state_lines_pct,
+       ROUND(shipped_spend, 2) AS shipped_spend_usd,
+       CASE
+           WHEN shipped_spend = 0 THEN NULL
+           ELSE ROUND(100.0 * out_of_state_spend / shipped_spend, 1)
+       END AS out_of_state_spend_pct
+FROM vw_kashif_home_region_shipping
+ORDER BY out_of_state_lines_pct DESC, customer_home_region;
+```
+
+| `customer_home_region` | `customers_with_shipped_lines` | `shipped_purchase_lines` | `out_of_state_lines` | `out_of_state_lines_pct` | `shipped_spend_usd` | `out_of_state_spend_pct` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| West | 1,076 | 375,440 | 40,260 | 10.7 | 8,927,612.89 | 10.6 |
+| South | 1,865 | 614,493 | 61,723 | 10.0 | 14,640,304.96 | 11.4 |
+| Midwest | 1,104 | 358,373 | 25,635 | 7.2 | 8,369,404.97 | 7.1 |
+| Northeast | 904 | 305,289 | 21,876 | 7.2 | 7,158,175.88 | 7.9 |
+
+**Insight.** About 7–11% of shipped lines go to another state. The rate is highest for customers living in the West (10.7%) and South (10.0%) and lowest in the Midwest and Northeast (7.2%). The spend shares are similar (7.1–11.4%), so out-of-state orders are neither unusually cheap nor unusually expensive.
+
+#### Q27 · Did movers change their spending more? — *Advanced*
+
+**Question.** Among customers who purchased in both 2020 and 2021, did average spending change differently for customers who reported a move in 2021?
+**How it works.** Conditional aggregation computes each customer's 2020 and 2021 spend and line counts. The CTE keeps customers active in both years, and a correlated `EXISTS` subquery labels movers.
+
+```sql
+WITH annual_customer_spend AS (
+    SELECT pl.response_id,
+           SUM(CASE
+               WHEN pl.order_date < '2021-01-01'
+                   THEN pl.unit_price * pl.quantity
+               ELSE 0
+           END) AS spend_2020,
+           SUM(CASE
+               WHEN pl.order_date >= '2021-01-01'
+                   THEN pl.unit_price * pl.quantity
+               ELSE 0
+           END) AS spend_2021,
+           SUM(CASE WHEN pl.order_date < '2021-01-01' THEN 1 ELSE 0 END)
+               AS lines_2020,
+           SUM(CASE WHEN pl.order_date >= '2021-01-01' THEN 1 ELSE 0 END)
+               AS lines_2021
+    FROM purchase_line pl
+    WHERE pl.order_date BETWEEN '2020-01-01' AND '2021-12-31'
+    GROUP BY pl.response_id
+),
+matched_customers AS (
+    SELECT s.response_id,
+           s.spend_2020,
+           s.spend_2021,
+           CASE
+               WHEN EXISTS (
+                   SELECT 1
+                   FROM customer_life_change lc
+                   WHERE lc.response_id = s.response_id
+                     AND lc.life_change = 'Moved place of residence'
+               ) THEN 'Reported move in 2021'
+               ELSE 'No move reported in 2021'
+           END AS moving_group
+    FROM annual_customer_spend s
+    WHERE s.lines_2020 > 0
+      AND s.lines_2021 > 0
+),
+move_group_summary AS (
+    SELECT moving_group,
+           COUNT(*) AS customers_active_both_years,
+           AVG(spend_2020) AS avg_spend_2020,
+           AVG(spend_2021) AS avg_spend_2021
+    FROM matched_customers
+    GROUP BY moving_group
+)
+SELECT moving_group,
+       customers_active_both_years,
+       ROUND(avg_spend_2020, 2) AS avg_spend_2020_usd,
+       ROUND(avg_spend_2021, 2) AS avg_spend_2021_usd,
+       ROUND(avg_spend_2021 - avg_spend_2020, 2)
+           AS average_spend_change_usd,
+       CASE
+           WHEN avg_spend_2020 = 0 THEN NULL
+           ELSE ROUND(100.0 * (avg_spend_2021 - avg_spend_2020)
+                      / avg_spend_2020, 1)
+       END AS change_in_average_spend_pct
+FROM move_group_summary
+ORDER BY moving_group;
+```
+
+| `moving_group` | `customers_active_both_years` | `avg_spend_2020_usd` | `avg_spend_2021_usd` | `average_spend_change_usd` | `change_in_average_spend_pct` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No move reported in 2021 | 3661 | 2,035.80 | 2,382.34 | 346.54 | 17.0 |
+| Reported move in 2021 | 981 | 1,898.19 | 2,327.72 | 429.53 | 22.6 |
+
+**Insight.** Of 4,642 customers active in both years, movers increased average spending by 22.6% (+$430), compared with 17.0% (+$347) for non-movers. Movers started lower in 2020 ($1,898 vs. $2,036) and nearly closed the gap in 2021. This is consistent with — though it does not prove — moving-related purchases such as furniture and household goods.
+
+#### Q28 · Customers shipping to several states — *Advanced*
+
+**Question.** What percentage of customers with a known U.S. home region had purchases shipped to more than one state or territory code?
+**How it works.** A five-table join counts distinct shipping states per customer in a CTE. A second CTE aggregates by home region, and `DENSE_RANK()` orders the regions.
+
+```sql
+WITH shipping_breadth AS (
+    SELECT c.response_id,
+           r.region_name AS customer_home_region,
+           COUNT(DISTINCT pl.ship_state_code) AS distinct_ship_state_codes
+    FROM customer c
+    JOIN state s
+        ON s.state_code = c.state_code
+    JOIN census_division d
+        ON d.division_id = s.division_id
+    JOIN census_region r
+        ON r.region_id = d.region_id
+    JOIN purchase_line pl
+        ON pl.response_id = c.response_id
+    WHERE pl.order_date BETWEEN '2018-01-01' AND '2022-10-31'
+      AND pl.ship_state_code IS NOT NULL
+    GROUP BY c.response_id, r.region_name
+),
+region_shipping_metrics AS (
+    SELECT customer_home_region,
+           COUNT(*) AS customers_with_shipping_addresses,
+           SUM(CASE
+               WHEN distinct_ship_state_codes >= 2 THEN 1
+               ELSE 0
+           END) AS multi_state_shipping_customers,
+           100.0 * AVG(CASE
+               WHEN distinct_ship_state_codes >= 2 THEN 1
+               ELSE 0
+           END) AS multi_state_shipping_customer_pct,
+           AVG(distinct_ship_state_codes) AS avg_shipping_state_codes_per_customer
+    FROM shipping_breadth
+    GROUP BY customer_home_region
+)
+SELECT DENSE_RANK() OVER (
+           ORDER BY multi_state_shipping_customer_pct DESC
+       ) AS region_rank,
+       customer_home_region,
+       customers_with_shipping_addresses,
+       multi_state_shipping_customers,
+       ROUND(multi_state_shipping_customer_pct, 1)
+           AS multi_state_shipping_customer_pct,
+       ROUND(avg_shipping_state_codes_per_customer, 2)
+           AS avg_shipping_state_codes_per_customer
+FROM region_shipping_metrics
+ORDER BY region_rank, customer_home_region;
+```
+
+| `region_rank` | `customer_home_region` | `customers_with_shipping_addresses` | `multi_state_shipping_customers` | `multi_state_shipping_customer_pct` | `avg_shipping_state_codes_per_customer` |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | Northeast | 904 | 499 | 55.2 | 2.31 |
+| 2 | West | 1,076 | 588 | 54.6 | 2.23 |
+| 3 | South | 1,865 | 1,005 | 53.9 | 2.23 |
+| 4 | Midwest | 1,104 | 593 | 53.7 | 2.07 |
+
+**Insight.** More than half of the customers in every region shipped to at least two states (53.7–55.2%). The Northeast ranks first in both share and breadth (2.31 states per customer), the Midwest last (2.07). Multi-state shipping — likely reflecting gifts and moves — is the norm rather than the exception.
+
 
 <!-- ▲ END SLOT 09 ▲ -->
 

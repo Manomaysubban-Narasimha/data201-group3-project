@@ -1910,6 +1910,210 @@ As the course policy allows, our group discussed and agreed on how to use genera
 
 <!-- ▼ SLOT 15 · OWNER: Kashif · paste 15_appendix.md (from your *_PART.md) below this line ▼ -->
 
-*[Slot 15 — Kashif: paste `15_appendix.md` here]*
+
+## 10. Appendix
+
+### Appendix A. Collaboration and project-management evidence
+
+The team used a **GitHub repository** as its project-management tool for code, SQL scripts, documentation, and version history, with feature branches (`advanced_queries`, `feature/visualizations`) merged into `main`.
+
+| Member | Commits (through Nov 27, 2026) | Main contributions |
+| --- | ---: | --- |
+| Manomay Subban Narasimha | 45 (incl. 2 as `Manomaysubban-Narasimha`) | Repository and README/setup guide; ER diagram file; State/Customer DDL; Census staging, cleaning and product loading; Q09–Q12, Q17–Q19; dashboard framework (`app.py`, `db.py`) and section; pre-index baseline |
+| Waqas Ahmed | 17 | Initial design and ER diagram updates; staging schema, survey loading, cleaning/loading updates; Q05–Q08, Q23–Q25; index script finalization; dashboard section |
+| Mohammed Kashif Ahmed | 14 | Staging schema and loading, data cleaning, `purchase_line` loading; Q13–Q16, Q26–Q28; post-index measurements; dashboard section |
+| Mourya Arnepalli | 10 | Census region/division schema, ER diagram fixes; SQL scripts part 1 and script naming; study-window definition; Q01–Q04, Q20–Q22; index creation; dashboard section |
+| **Total** | **86** | Commits per month: September 3 · October 53 · November 30 |
+
+<!-- Each member: correct your "main contributions" cell if needed. -->
+
+> **TODO (remove before submission):** add these screenshots (required by the rubric):
+> - **A.1** GitHub → `docs/REPORT.md` → *History*: the revision timeline of this report, showing edits by each member.
+> - **A.2** GitHub → *Insights → Contributors*: commits per member over time.
+> - **A.3** GitHub → *Commits* on `main`: the project's version history.
+
+### Appendix B. Full results for long queries
+
+**Q20 — month-over-month change, all 48 months (2018–2021)**
+
+| `order_year` | `order_month` | `active_customers` | `monthly_spend_usd` | `prior_month_spend_usd` | `month_over_month_change_pct` |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2018 | 1 | 2,630 | 430,849.02 | NULL | NULL |
+| 2018 | 2 | 2,457 | 380,464.81 | 430,849.02 | -11.7 |
+| 2018 | 3 | 2,527 | 410,311.37 | 380,464.81 | 7.8 |
+| 2018 | 4 | 2,470 | 376,486.13 | 410,311.37 | -8.2 |
+| 2018 | 5 | 2,539 | 412,536.56 | 376,486.13 | 9.6 |
+| 2018 | 6 | 2,571 | 402,416.64 | 412,536.56 | -2.5 |
+| 2018 | 7 | 2,619 | 514,674.51 | 402,416.64 | 27.9 |
+| 2018 | 8 | 2,671 | 457,514.65 | 514,674.51 | -11.1 |
+| 2018 | 9 | 2,641 | 407,075.12 | 457,514.65 | -11.0 |
+| 2018 | 10 | 2,645 | 416,860.56 | 407,075.12 | 2.4 |
+| 2018 | 11 | 2,904 | 594,591.19 | 416,860.56 | 42.6 |
+| 2018 | 12 | 3,232 | 697,228.62 | 594,591.19 | 17.3 |
+| 2019 | 1 | 2,892 | 450,160.10 | 697,228.62 | -35.4 |
+| 2019 | 2 | 2,709 | 429,843.14 | 450,160.10 | -4.5 |
+| 2019 | 3 | 2,828 | 451,119.65 | 429,843.14 | 4.9 |
+| 2019 | 4 | 2,735 | 444,324.76 | 451,119.65 | -1.5 |
+| 2019 | 5 | 2,823 | 479,971.90 | 444,324.76 | 8.0 |
+| 2019 | 6 | 2,897 | 489,477.19 | 479,971.90 | 2.0 |
+| 2019 | 7 | 2,981 | 624,010.64 | 489,477.19 | 27.5 |
+| 2019 | 8 | 2,928 | 501,957.82 | 624,010.64 | -19.6 |
+| 2019 | 9 | 2,950 | 484,104.58 | 501,957.82 | -3.6 |
+| 2019 | 10 | 2,975 | 520,794.38 | 484,104.58 | 7.6 |
+| 2019 | 11 | 3,045 | 681,647.21 | 520,794.38 | 30.9 |
+| 2019 | 12 | 3,439 | 874,459.92 | 681,647.21 | 28.3 |
+| 2020 | 1 | 3,172 | 560,141.70 | 874,459.92 | -35.9 |
+| 2020 | 2 | 3,030 | 522,123.22 | 560,141.70 | -6.8 |
+| 2020 | 3 | 3,087 | 615,020.50 | 522,123.22 | 17.8 |
+| 2020 | 4 | 3,225 | 724,711.43 | 615,020.50 | 17.8 |
+| 2020 | 5 | 3,468 | 813,208.88 | 724,711.43 | 12.2 |
+| 2020 | 6 | 3,391 | 794,324.44 | 813,208.88 | -2.3 |
+| 2020 | 7 | 3,418 | 796,932.89 | 794,324.44 | 0.3 |
+| 2020 | 8 | 3,428 | 788,301.77 | 796,932.89 | -1.1 |
+| 2020 | 9 | 3,355 | 733,046.13 | 788,301.77 | -7.0 |
+| 2020 | 10 | 3,503 | 900,448.39 | 733,046.13 | 22.8 |
+| 2020 | 11 | 3,560 | 976,133.49 | 900,448.39 | 8.4 |
+| 2020 | 12 | 3,819 | 1,108,722.54 | 976,133.49 | 13.6 |
+| 2021 | 1 | 3,642 | 856,882.11 | 1,108,722.54 | -22.7 |
+| 2021 | 2 | 3,495 | 764,713.11 | 856,882.11 | -10.8 |
+| 2021 | 3 | 3,694 | 1,079,151.14 | 764,713.11 | 41.1 |
+| 2021 | 4 | 3,652 | 935,401.73 | 1,079,151.14 | -13.3 |
+| 2021 | 5 | 3,637 | 902,286.74 | 935,401.73 | -3.5 |
+| 2021 | 6 | 3,688 | 1,044,687.92 | 902,286.74 | 15.8 |
+| 2021 | 7 | 3,571 | 794,278.81 | 1,044,687.92 | -24.0 |
+| 2021 | 8 | 3,661 | 874,343.88 | 794,278.81 | 10.1 |
+| 2021 | 9 | 3,531 | 779,290.68 | 874,343.88 | -10.9 |
+| 2021 | 10 | 3,616 | 843,115.65 | 779,290.68 | 8.2 |
+| 2021 | 11 | 3,739 | 1,100,930.80 | 843,115.65 | 30.6 |
+| 2021 | 12 | 3,928 | 1,139,915.07 | 1,100,930.80 | 3.5 |
+
+**Q21 — repeat-day customers, all 48 months (2018–2021)**
+
+| `order_year` | `order_month` | `active_customers` | `repeat_day_customers` | `repeat_day_customers_pct` | `comparison_to_study_monthly_average` | `rank_within_year` |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 2018 | 12 | 3,232 | 2,388 | 73.9 | Above typical month | 1 |
+| 2018 | 7 | 2,619 | 1,849 | 70.6 | At or below typical month | 2 |
+| 2018 | 11 | 2,904 | 2,050 | 70.6 | At or below typical month | 3 |
+| 2018 | 8 | 2,671 | 1,832 | 68.6 | At or below typical month | 4 |
+| 2018 | 3 | 2,527 | 1,714 | 67.8 | At or below typical month | 5 |
+| 2018 | 1 | 2,630 | 1,765 | 67.1 | At or below typical month | 6 |
+| 2018 | 4 | 2,470 | 1,656 | 67.0 | At or below typical month | 7 |
+| 2018 | 9 | 2,641 | 1,767 | 66.9 | At or below typical month | 8 |
+| 2018 | 10 | 2,645 | 1,767 | 66.8 | At or below typical month | 9 |
+| 2018 | 6 | 2,571 | 1,714 | 66.7 | At or below typical month | 10 |
+| 2018 | 5 | 2,539 | 1,692 | 66.6 | At or below typical month | 11 |
+| 2018 | 2 | 2,457 | 1,630 | 66.3 | At or below typical month | 12 |
+| 2019 | 12 | 3,439 | 2,660 | 77.3 | Above typical month | 1 |
+| 2019 | 11 | 3,045 | 2,210 | 72.6 | At or below typical month | 2 |
+| 2019 | 7 | 2,981 | 2,153 | 72.2 | At or below typical month | 3 |
+| 2019 | 8 | 2,928 | 2,108 | 72.0 | At or below typical month | 4 |
+| 2019 | 10 | 2,975 | 2,111 | 71.0 | At or below typical month | 5 |
+| 2019 | 9 | 2,950 | 2,054 | 69.6 | At or below typical month | 6 |
+| 2019 | 6 | 2,897 | 2,011 | 69.4 | At or below typical month | 7 |
+| 2019 | 5 | 2,823 | 1,942 | 68.8 | At or below typical month | 8 |
+| 2019 | 1 | 2,892 | 1,986 | 68.7 | At or below typical month | 9 |
+| 2019 | 4 | 2,735 | 1,856 | 67.9 | At or below typical month | 10 |
+| 2019 | 3 | 2,828 | 1,916 | 67.8 | At or below typical month | 11 |
+| 2019 | 2 | 2,709 | 1,781 | 65.7 | At or below typical month | 12 |
+| 2020 | 12 | 3,819 | 3,075 | 80.5 | Above typical month | 1 |
+| 2020 | 11 | 3,560 | 2,779 | 78.1 | Above typical month | 2 |
+| 2020 | 7 | 3,418 | 2,645 | 77.4 | Above typical month | 3 |
+| 2020 | 10 | 3,503 | 2,685 | 76.6 | Above typical month | 4 |
+| 2020 | 8 | 3,428 | 2,618 | 76.4 | Above typical month | 5 |
+| 2020 | 5 | 3,468 | 2,644 | 76.2 | Above typical month | 6 |
+| 2020 | 9 | 3,355 | 2,545 | 75.9 | Above typical month | 7 |
+| 2020 | 6 | 3,391 | 2,572 | 75.8 | Above typical month | 8 |
+| 2020 | 4 | 3,225 | 2,415 | 74.9 | Above typical month | 9 |
+| 2020 | 3 | 3,087 | 2,248 | 72.8 | At or below typical month | 10 |
+| 2020 | 2 | 3,030 | 2,176 | 71.8 | At or below typical month | 11 |
+| 2020 | 1 | 3,172 | 2,270 | 71.6 | At or below typical month | 12 |
+| 2021 | 12 | 3,928 | 3,176 | 80.9 | Above typical month | 1 |
+| 2021 | 1 | 3,642 | 2,877 | 79.0 | Above typical month | 2 |
+| 2021 | 3 | 3,694 | 2,896 | 78.4 | Above typical month | 3 |
+| 2021 | 6 | 3,688 | 2,882 | 78.1 | Above typical month | 4 |
+| 2021 | 5 | 3,637 | 2,840 | 78.1 | Above typical month | 5 |
+| 2021 | 11 | 3,739 | 2,906 | 77.7 | Above typical month | 6 |
+| 2021 | 4 | 3,652 | 2,838 | 77.7 | Above typical month | 7 |
+| 2021 | 7 | 3,571 | 2,765 | 77.4 | Above typical month | 8 |
+| 2021 | 10 | 3,616 | 2,794 | 77.3 | Above typical month | 9 |
+| 2021 | 9 | 3,531 | 2,710 | 76.7 | Above typical month | 10 |
+| 2021 | 8 | 3,661 | 2,788 | 76.2 | Above typical month | 11 |
+| 2021 | 2 | 3,495 | 2,653 | 75.9 | Above typical month | 12 |
+
+**Q22 — first-observed customers' share of monthly spend, all 58 months (Jan 2018 – Oct 2022)**
+
+| `order_year` | `order_month` | `purchasing_customers` | `first_observed_buyers` | `previously_observed_buyers` | `first_observed_spend_usd` | `previously_observed_spend_usd` | `total_spend_usd` | `first_observed_share_of_spend_pct` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2018 | 1 | 2,630 | 2,630 | 0 | 430,849.02 | 0.00 | 430,849.02 | 100.0 |
+| 2018 | 2 | 2,457 | 448 | 2,009 | 38,958.24 | 341,506.57 | 380,464.81 | 10.2 |
+| 2018 | 3 | 2,527 | 268 | 2,259 | 22,863.23 | 387,448.14 | 410,311.37 | 5.6 |
+| 2018 | 4 | 2,470 | 162 | 2,308 | 10,815.04 | 365,671.09 | 376,486.13 | 2.9 |
+| 2018 | 5 | 2,539 | 142 | 2,397 | 9,646.34 | 402,890.22 | 412,536.56 | 2.3 |
+| 2018 | 6 | 2,571 | 119 | 2,452 | 8,498.85 | 393,917.79 | 402,416.64 | 2.1 |
+| 2018 | 7 | 2,619 | 95 | 2,524 | 10,417.36 | 504,257.15 | 514,674.51 | 2.0 |
+| 2018 | 8 | 2,671 | 111 | 2,560 | 9,683.98 | 447,830.67 | 457,514.65 | 2.1 |
+| 2018 | 9 | 2,641 | 60 | 2,581 | 7,573.66 | 399,501.46 | 407,075.12 | 1.9 |
+| 2018 | 10 | 2,645 | 55 | 2,590 | 6,279.04 | 410,581.52 | 416,860.56 | 1.5 |
+| 2018 | 11 | 2,904 | 89 | 2,815 | 7,423.29 | 587,167.90 | 594,591.19 | 1.2 |
+| 2018 | 12 | 3,232 | 97 | 3,135 | 6,189.62 | 691,039.00 | 697,228.62 | 0.9 |
+| 2019 | 1 | 2,892 | 36 | 2,856 | 2,692.49 | 447,467.61 | 450,160.10 | 0.6 |
+| 2019 | 2 | 2,709 | 30 | 2,679 | 1,985.09 | 427,858.05 | 429,843.14 | 0.5 |
+| 2019 | 3 | 2,828 | 31 | 2,797 | 1,833.43 | 449,286.22 | 451,119.65 | 0.4 |
+| 2019 | 4 | 2,735 | 28 | 2,707 | 1,726.56 | 442,598.20 | 444,324.76 | 0.4 |
+| 2019 | 5 | 2,823 | 33 | 2,790 | 2,131.83 | 477,840.07 | 479,971.90 | 0.4 |
+| 2019 | 6 | 2,897 | 30 | 2,867 | 2,990.82 | 486,486.37 | 489,477.19 | 0.6 |
+| 2019 | 7 | 2,981 | 29 | 2,952 | 2,679.94 | 621,330.70 | 624,010.64 | 0.4 |
+| 2019 | 8 | 2,928 | 23 | 2,905 | 2,139.36 | 499,818.46 | 501,957.82 | 0.4 |
+| 2019 | 9 | 2,950 | 29 | 2,921 | 2,544.45 | 481,560.13 | 484,104.58 | 0.5 |
+| 2019 | 10 | 2,975 | 31 | 2,944 | 1,938.76 | 518,855.62 | 520,794.38 | 0.4 |
+| 2019 | 11 | 3,045 | 37 | 3,008 | 3,964.06 | 677,683.15 | 681,647.21 | 0.6 |
+| 2019 | 12 | 3,439 | 51 | 3,388 | 5,376.32 | 869,083.60 | 874,459.92 | 0.6 |
+| 2020 | 1 | 3,172 | 21 | 3,151 | 1,954.70 | 558,187.00 | 560,141.70 | 0.3 |
+| 2020 | 2 | 3,030 | 28 | 3,002 | 3,242.99 | 518,880.23 | 522,123.22 | 0.6 |
+| 2020 | 3 | 3,087 | 10 | 3,077 | 590.97 | 614,429.53 | 615,020.50 | 0.1 |
+| 2020 | 4 | 3,225 | 18 | 3,207 | 2,203.52 | 722,507.91 | 724,711.43 | 0.3 |
+| 2020 | 5 | 3,468 | 25 | 3,443 | 2,169.87 | 811,039.01 | 813,208.88 | 0.3 |
+| 2020 | 6 | 3,391 | 25 | 3,366 | 2,836.62 | 791,487.82 | 794,324.44 | 0.4 |
+| 2020 | 7 | 3,418 | 19 | 3,399 | 2,499.52 | 794,433.37 | 796,932.89 | 0.3 |
+| 2020 | 8 | 3,428 | 15 | 3,413 | 1,250.18 | 787,051.59 | 788,301.77 | 0.2 |
+| 2020 | 9 | 3,355 | 12 | 3,343 | 607.23 | 732,438.90 | 733,046.13 | 0.1 |
+| 2020 | 10 | 3,503 | 19 | 3,484 | 653.48 | 899,794.91 | 900,448.39 | 0.1 |
+| 2020 | 11 | 3,560 | 8 | 3,552 | 1,297.79 | 974,835.70 | 976,133.49 | 0.1 |
+| 2020 | 12 | 3,819 | 13 | 3,806 | 867.57 | 1,107,854.97 | 1,108,722.54 | 0.1 |
+| 2021 | 1 | 3,642 | 14 | 3,628 | 1,420.94 | 855,461.17 | 856,882.11 | 0.2 |
+| 2021 | 2 | 3,495 | 7 | 3,488 | 677.90 | 764,035.21 | 764,713.11 | 0.1 |
+| 2021 | 3 | 3,694 | 12 | 3,682 | 1,155.68 | 1,077,995.46 | 1,079,151.14 | 0.1 |
+| 2021 | 4 | 3,652 | 7 | 3,645 | 366.66 | 935,035.07 | 935,401.73 | 0.0 |
+| 2021 | 5 | 3,637 | 6 | 3,631 | 731.30 | 901,555.44 | 902,286.74 | 0.1 |
+| 2021 | 6 | 3,688 | 4 | 3,684 | 351.90 | 1,044,336.02 | 1,044,687.92 | 0.0 |
+| 2021 | 7 | 3,571 | 5 | 3,566 | 311.93 | 793,966.88 | 794,278.81 | 0.0 |
+| 2021 | 8 | 3,661 | 12 | 3,649 | 1,387.74 | 872,956.14 | 874,343.88 | 0.2 |
+| 2021 | 9 | 3,531 | 7 | 3,524 | 764.83 | 778,525.85 | 779,290.68 | 0.1 |
+| 2021 | 10 | 3,616 | 11 | 3,605 | 1,763.28 | 841,352.37 | 843,115.65 | 0.2 |
+| 2021 | 11 | 3,739 | 11 | 3,728 | 1,323.67 | 1,099,607.13 | 1,100,930.80 | 0.1 |
+| 2021 | 12 | 3,928 | 13 | 3,915 | 1,233.43 | 1,138,681.64 | 1,139,915.07 | 0.1 |
+| 2022 | 1 | 3,719 | 7 | 3,712 | 994.04 | 836,698.82 | 837,692.86 | 0.1 |
+| 2022 | 2 | 3,562 | 0 | 3,562 | 0.00 | 761,951.75 | 761,951.75 | 0.0 |
+| 2022 | 3 | 3,629 | 3 | 3,626 | 707.72 | 864,240.42 | 864,948.14 | 0.1 |
+| 2022 | 4 | 3,616 | 3 | 3,613 | 83.05 | 844,323.83 | 844,406.88 | 0.0 |
+| 2022 | 5 | 3,680 | 3 | 3,677 | 103.68 | 861,592.40 | 861,696.08 | 0.0 |
+| 2022 | 6 | 3,628 | 1 | 3,627 | 15.97 | 920,489.23 | 920,505.20 | 0.0 |
+| 2022 | 7 | 3,696 | 2 | 3,694 | 931.34 | 1,107,984.34 | 1,108,915.68 | 0.1 |
+| 2022 | 8 | 3,690 | 2 | 3,688 | 215.70 | 913,526.45 | 913,742.15 | 0.0 |
+| 2022 | 9 | 3,658 | 3 | 3,655 | 83.54 | 807,708.54 | 807,792.08 | 0.0 |
+| 2022 | 10 | 3,726 | 1 | 3,725 | 209.93 | 935,583.65 | 935,793.58 | 0.0 |
+
+### Appendix C. Reproducibility map
+
+| Rubric item | File in the repository |
+| --- | --- |
+| `schema.sql` | `SqlScripts/04_schema_normalized.sql` (final schema), `SqlScripts/01_schema_staging.sql` (staging) |
+| `load/seed.sql` | `SqlScripts/02_dataloading_staging.sql`, `SqlScripts/03_datacleaning_staging.sql`, `SqlScripts/05_dataloading_normalized.sql` |
+| Saved queries and views | `SqlScripts/06_analytical_queries.sql` (28 queries, 4 views) |
+| `indexes.sql` | `SqlScripts/indexes.sql` |
+| ERD | `ER Diagram.drawio.xml`; Figures 1–2 in `docs/figures/` |
+| README run steps | `README.md`, Steps 1–8 (install → load → validate → index → queries → dashboard) |
+| Dashboard | `dashboard/app.py`, `dashboard/<Member>/dashboard.py`, `dashboard/requirements.txt` |
+
 
 <!-- ▲ END SLOT 15 ▲ -->

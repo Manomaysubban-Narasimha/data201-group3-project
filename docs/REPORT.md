@@ -9,9 +9,6 @@
 | **Term / due date** | Fall 2026 · December 3, 2026 |
 | **Repository** | <https://github.com/Manomaysubban-Narasimha/data201-group3-project> |
 
-<!-- COLLABORATION NOTE: see docs/REPORT_GUIDE.md. Old note: (delete before export): each member edits and commits their own sections
-     so the GitHub history of this file shows everyone's contributions (rubric: Appendix A). -->
-
 ## Contents
 
 1. [Abstract](#1-abstract)
@@ -26,8 +23,6 @@
 10. [Appendix](#10-appendix)
 
 ---
-
-<!-- ▼ SLOT 01 · OWNER: Mourya · paste 01_abstract_introduction.md (from your *_PART.md) below this line ▼ -->
 
 ## 1. Abstract
 
@@ -50,8 +45,6 @@ This report documents a relational database and analysis built from *Open e-comm
    - **Geography** — Where do orders ship, and how often outside the customer's home state? (Q13, Q14, Q24, Q26, Q28)
 4. Demonstrate query performance tuning with an index and `EXPLAIN ANALYZE`.
 5. Present the results in an interactive dashboard that queries the database live.
-
-<!-- ▲ END SLOT 01 ▲ -->
 
 ---
 
@@ -132,8 +125,6 @@ In the final schema, every non-key attribute depends on the key, the whole key, 
 
 ---
 
-<!-- ▼ SLOT 04 · OWNER: Kashif · paste 04_setup_loading.md (from your *_PART.md) below this line ▼ -->
-
 ## 5. Database Setup & Loading (MySQL)
 
 **Environment.** MySQL Community Server 8 (we tested on 8.0.46; the README requires 8.4 or 8.0.18+ for `EXPLAIN ANALYZE`), MySQL Workbench, and Python 3.12+ for the dashboard. The README gives full installation and run steps for Windows and macOS.
@@ -147,7 +138,7 @@ In the final schema, every non-key attribute depends on the key, the whole key, 
 | 3 | `02_dataloading_staging.sql` | `LOAD DATA INFILE` for the four files, with explicit character sets and line endings; `@skip` discards 55 unused Census columns |
 | 4 | `03_datacleaning_staging.sql` | Cleans values, splits multi-select answers (1NF), and flattens the Census hierarchy with a three-way self-join |
 | 5 | `05_dataloading_normalized.sql` | `INSERT … SELECT` into the final tables, resolves product titles with CTEs, drops the 991 invalid rows, runs `ANALYZE TABLE`, and reconciles row counts and spend |
-| 6 | `indexes.sql` | Index demonstration (Section 6.5) |
+| 6 | `indexes.sql` | Index demonstration (Section 6.6) |
 | 7 | `06_analytical_queries.sql` | The 28 analytical queries and their 4 views |
 
 **Final row counts** (verified on the loaded database; they match the expected counts in the README):
@@ -177,9 +168,6 @@ In the final schema, every non-key attribute depends on the key, the whole key, 
 | Customers with at least one purchase | 5,022 |
 | Purchase lines in the study window (Jan 2018 – Oct 2022) | 1,736,115 |
 | Total spend loaded | $44,031,716.19 |
-
-
-<!-- ▲ END SLOT 04 ▲ -->
 
 ---
 
@@ -223,8 +211,6 @@ The team wrote **28 queries — 8 basic and 20 advanced, seven per member** — 
 Unless stated otherwise, spend means `unit_price × quantity` in USD.
 
 ---
-
-<!-- ▼ SLOT 06 · OWNER: Mourya · paste 06_mourya_queries.md (from your *_PART.md) below this line ▼ -->
 
 ### 6.2 Mourya Arnepalli — spending over time (Q01–Q04, Q20–Q22)
 
@@ -570,8 +556,6 @@ ORDER BY order_year, order_month;
 *First 13 of 58 rows shown; the full result is in [Appendix B](#appendix-b-full-results-for-long-queries).*
 
 **Insight.** January 2018 is 100% "first observed" by construction, because it is the first month of the data. After that, the share falls quickly: 10.2% in February 2018, below 1% from December 2018, and at most 0.6% in any month from 2020 on. The first-observed buyers add up to 5,011 — exactly the number of customers in the study window — and the 2018 total (4,276) equals Q01's 2018 active customers, a useful consistency check. Since almost no new participants appear after 2018, the growth seen in Q01, Q20, and Q21 comes almost entirely from **existing** customers. This also points to a limitation: "first observed" is not "first ever", because the histories are left-censored at January 2018.
-
-<!-- ▲ END SLOT 06 ▲ -->
 
 ---
 
@@ -1358,10 +1342,7 @@ ORDER BY order_year, age_group;
 
 **Insight.** Retention is very high — 95.5% to 99.3% — and it rose over time; the 2020 → 2021 cohorts are all at 97.8% or higher. The youngest buyers had the lowest retention in 2018 (95.5%). These rates partly reflect how participants were recruited: they joined the study later as active Amazon users (the survey asks about 2021 events), so people who stopped shopping earlier are under-represented — a survivorship bias.
 
-
 ---
-
-<!-- ▼ SLOT 09 · OWNER: Kashif · paste 09_kashif_queries.md (from your *_PART.md) below this line ▼ -->
 
 ### 6.5 Kashif Ahmed Mohammed — geography and life events (Q13–Q16, Q26–Q28)
 
@@ -1704,12 +1685,7 @@ ORDER BY region_rank, customer_home_region;
 
 **Insight.** More than half of the customers in every region shipped to at least two states (53.7–55.2%). The Northeast ranks first in both share and breadth (2.31 states per customer), the Midwest last (2.07). Multi-state shipping — likely reflecting gifts and moves — is the norm rather than the exception.
 
-
-<!-- ▲ END SLOT 09 ▲ -->
-
 ---
-
-<!-- ▼ SLOT 10 · OWNER: Mourya · paste 10_indexing.md (from your *_PART.md) below this line ▼ -->
 
 ### 6.6 Indexing and query performance (team: `SqlScripts/indexes.sql`)
 
@@ -1760,8 +1736,6 @@ The `EXPLAIN ANALYZE` plan with the index:
 ```
 
 **Interpretation.** The index turns a scan of 1.85 million rows into a range scan of the 38 thousand rows in the month — about **23 times faster** — and because it *covers* the query, MySQL never reads the table rows. The trade-offs are extra storage and slower inserts, which suit this read-mostly analytical database. Queries that aggregate the whole five-year window benefit less, because they must read most rows anyway.
-
-<!-- ▲ END SLOT 10 ▲ -->
 
 ---
 
@@ -1823,9 +1797,6 @@ Every section also has expandable "Full query results" tables showing the unmodi
 
 ---
 
-<!-- ▼ SLOT 12 · OWNER: Kashif · paste 12_conclusion.md (from your *_PART.md) below this line ▼ -->
-
-
 ## 8. Conclusion & Future Work
 
 ### 8.1 Answers to the project questions
@@ -1851,9 +1822,6 @@ Every section also has expandable "Full query results" tables showing the unmodi
 3. Weight results to Census demographics and add significance tests (e.g., chi-square for movers vs. non-movers) before drawing population-level conclusions.
 4. Add dashboard filters (date range, demographics) through parameterized queries, and connect with a least-privilege, read-only MySQL user.
 5. Make the loading scripts idempotent, so that a rebuild does not require dropping the database by hand.
-
-
-<!-- ▲ END SLOT 12 ▲ -->
 
 ---
 
@@ -1889,8 +1857,6 @@ VanderPlas, J., Granger, B., Heer, J., Moritz, D., Wongsuphasawat, K., Satyanara
 
 ---
 
-<!-- ▼ SLOT 14 · OWNER: Mourya · paste 14_ai_acknowledgement.md (from your *_PART.md) below this line ▼ -->
-
 ### 9.2 AI Use Acknowledgement
 
 As the course policy allows, our group discussed and agreed on how to use generative AI in this project. We used it as a helper alongside the lectures, the MySQL documentation and our own testing. Every member reviewed the work submitted under their name and can explain it.
@@ -1904,12 +1870,7 @@ As the course policy allows, our group discussed and agreed on how to use genera
 - **Dashboard troubleshooting.** It helped find why one dashboard section failed and make that section independent of the others (commit `5ef1558`).
 - **Report drafting and formatting.** It helped turn our SQL scripts, query results and notes into a first draft of this report and its figures, and split the draft into one part per member. Each member then reviewed and edited their own sections.
 
-
-
 ---
-
-<!-- ▼ SLOT 15 · OWNER: Kashif · paste 15_appendix.md (from your *_PART.md) below this line ▼ -->
-
 
 ## 10. Appendix
 
@@ -2160,4 +2121,4 @@ The following screenshots document the project's development and revision timeli
 | Dashboard | `dashboard/app.py`, `dashboard/<Member>/dashboard.py`, `dashboard/requirements.txt` |
 
 
-<!-- ▲ END SLOT 15 ▲ -->
+

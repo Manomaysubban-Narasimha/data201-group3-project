@@ -1917,13 +1917,13 @@ As the course policy allows, our group discussed and agreed on how to use genera
 
 The team used a **GitHub repository** as its project-management tool for code, SQL scripts, documentation, and version history, with feature branches (`advanced_queries`, `feature/visualizations`) merged into `main`.
 
-| Member | Commits (through Nov 27, 2026) | Main contributions |
+| Member | Commits (through Dec 3, 2026) | Main contributions |
 | --- | ---: | --- |
-| Manomay Subban Narasimha | 45 (incl. 2 as `Manomaysubban-Narasimha`) | Repository and README/setup guide; ER diagram file; State/Customer DDL; Census staging, cleaning and product loading; Q09–Q12, Q17–Q19; dashboard framework (`app.py`, `db.py`) and section; pre-index baseline |
-| Waqas Ahmed | 17 | Initial design and ER diagram updates; staging schema, survey loading, cleaning/loading updates; Q05–Q08, Q23–Q25; index script finalization; dashboard section |
-| Mohammed Kashif Ahmed | 14 | Staging schema and loading, data cleaning, `purchase_line` loading; Q13–Q16, Q26–Q28; post-index measurements; dashboard section |
-| Mourya Arnepalli | 10 | Census region/division schema, ER diagram fixes; SQL scripts part 1 and script naming; study-window definition; Q01–Q04, Q20–Q22; index creation; dashboard section |
-| **Total** | **86** | Commits per month: September 3 · October 53 · November 30 |
+| Manomay Subban Narasimha | 56 (incl. 2 as `Manomaysubban-Narasimha`) | Repository and README/setup guide; ER diagram file; State/Customer DDL; Census staging, cleaning and product loading; Q09–Q12, Q17–Q19; dashboard framework (`app.py`, `db.py`) and section; pre-index baseline |
+| Waqas Ahmed | 18 | Initial design and ER diagram updates; staging schema, survey loading, cleaning/loading updates; Q05–Q08, Q23–Q25; index script finalization; dashboard section |
+| Mohammed Kashif Ahmed | 18 | Staging schema and loading, data cleaning, `purchase_line` loading; Q13–Q16, Q26–Q28; post-index measurements; dashboard section |
+| Mourya Arnepalli | 15 | Census region/division schema, ER diagram fixes; SQL scripts part 1 and script naming; study-window definition; Q01–Q04, Q20–Q22; index creation; dashboard section |
+| **Total** | **107** | |
 
 #### A.1 Report Revision History
 

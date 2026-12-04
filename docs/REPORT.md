@@ -1925,12 +1925,56 @@ The team used a **GitHub repository** as its project-management tool for code, S
 | Mourya Arnepalli | 10 | Census region/division schema, ER diagram fixes; SQL scripts part 1 and script naming; study-window definition; Q01–Q04, Q20–Q22; index creation; dashboard section |
 | **Total** | **86** | Commits per month: September 3 · October 53 · November 30 |
 
-<!-- Each member: correct your "main contributions" cell if needed. -->
+#### A.1 Report Revision History
 
-> **TODO (remove before submission):** add these screenshots (required by the rubric):
-> - **A.1** GitHub → `docs/REPORT.md` → *History*: the revision timeline of this report, showing edits by each member.
-> - **A.2** GitHub → *Insights → Contributors*: commits per member over time.
-> - **A.3** GitHub → *Commits* on `main`: the project's version history.
+The following screenshots demonstrate the collaborative writing process, including individual edits, commit messages, authors, and revision dates.
+
+**Source:** [REPORT.md Commit History](https://github.com/Manomaysubban-Narasimha/data201-group3-project/commits/main/docs/REPORT.md)
+
+![Report revision history - Part 1](figures/appendix_a1_report_history_part1.png)
+
+*Figure A.1.1. Report revision history (Part 1).*
+
+![Report revision history - Part 2](figures/appendix_a1_report_history_part2.png)
+
+*Figure A.1.2. Report revision history (Part 2).*
+
+#### A.2 Individual Contributions
+
+The following screenshot shows the individual contribution statistics of the team members throughout the project.
+
+**Source:** [GitHub Contributor Statistics](https://github.com/Manomaysubban-Narasimha/data201-group3-project/graphs/contributors)
+
+![GitHub contributor statistics](figures/appendix_a2_contributors.png)
+
+*Figure A.2. GitHub contributor statistics.*
+
+#### A.3 Project Version History
+
+The following screenshots document the project's development and revision timeline, including individual contributions to the database schema, SQL queries, dashboard, and documentation.
+
+**Source:** [Complete GitHub Commit History](https://github.com/Manomaysubban-Narasimha/data201-group3-project/commits/main/)
+
+![Project version history - Part 1](figures/appendix_a3_project_history_part1.png)
+
+*Figure A.3.1. Project version history (Part 1).*
+
+![Project version history - Part 2](figures/appendix_a3_project_history_part2.png)
+
+*Figure A.3.2. Project version history (Part 2).*
+
+![Project version history - Part 3](figures/appendix_a3_project_history_part3.png)
+
+*Figure A.3.3. Project version history (Part 3).*
+
+![Project version history - Part 4](figures/appendix_a3_project_history_part4.png)
+
+*Figure A.3.4. Project version history (Part 4).*
+
+![Project version history - Part 5](figures/appendix_a3_project_history_part5.png)
+
+*Figure A.3.5. Project version history (Part 5).*
+
 
 ### Appendix B. Full results for long queries
 
